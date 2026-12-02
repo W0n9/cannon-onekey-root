@@ -116,6 +116,8 @@ static int g_adbd_fd = 2;
 #define KSU_MANAGER_UID_FILE "/data/local/tmp/ksu-manager-uid"
 #define KSU_MANAGER_UID_MIN 10000u
 #define KSU_MANAGER_UID_MAX 99999u
+/* Same sentinel as the ko's manager.h: u32 ksu_manager_uid when unset. */
+#define KSU_INVALID_UID 0xffffffffu
 
 static int t37_is_app_uid(uint32_t v)
 {
@@ -211,7 +213,7 @@ static enum t37_crown_action t37_crown_decide(uint32_t cur, uint32_t want)
 {
 	if (cur == want)
 		return T37_CROWN_SKIP;
-	if (cur == 0xffffffffu)
+	if (cur == KSU_INVALID_UID)
 		return T37_CROWN_WRITE;
 	if (t37_is_app_uid(cur))
 		return T37_CROWN_RECROWN;
@@ -2216,7 +2218,7 @@ static void t37_physrw_round(void)
 		 * 01 makes the target DYNAMIC: main() resolves it from
 		 * /data/local/tmp/ksu-manager-uid (argv[4] fallback), so a manager
 		 * reinstall no longer needs a probe rebuild. Readback-closed; the
-		 * pre-value must be 0xffffffff (KSU_INVALID_UID), the same uid
+		 * pre-value must be KSU_INVALID_UID, the same uid
 		 * (idempotent re-run), or a plausible app uid (re-crown). */
 		{
 			/* 38-r75: the .data runtime offset is BUILD-DEPENDENT and
@@ -2233,14 +2235,16 @@ static void t37_physrw_round(void)
 			 * apk_path_hash_list (0x20..0x2f, zero-init), then
 			 * ksu_manager_uid (u32) at +0x30 and root_groups at +0x34.
 			 * So the uid is preceded by exactly 0x30 zero bytes, and its
-			 * value is 0xffffffff (KSU_INVALID_UID), the target uid, or
+			 * value is KSU_INVALID_UID, the target uid, or
 			 * the previous manager's app uid (re-crown).
 			 * The scan stays inside the module's own mapped image, so
 			 * every read is of a mapped page (kread of an unmapped
 			 * address would be an Oops). */
 			uint32_t want = g_manager_uid;
 			uint64_t mu = 0;
-			uint64_t mu_stale = 0;	/* re-crown: old app uid candidate */
+			uint64_t mu_old_uid = 0;	/* only old app uid candidate */
+			uint64_t old_uid_va[8];	/* offsets of old-uid candidates */
+			int n_old_uid = 0;
 			uint64_t scan_off;
 			int n_cand = 0;
 
@@ -2266,7 +2270,7 @@ static void t37_physrw_round(void)
 				 * the re-crown branch can log old/new.
 				 * The usage/ngroups discriminator below
 				 * rejects lookalike values. */
-				if (v != 0xffffffffu && !t37_is_app_uid(v))
+				if (v != KSU_INVALID_UID && !t37_is_app_uid(v))
 					continue;
 				/* Discriminator: .data ends with
 				 *   +0x30 ksu_manager_uid (u32)
@@ -2295,20 +2299,49 @@ static void t37_physrw_round(void)
 				     "(off %s) value=%u usage=%u ngroups=%u",
 				     n_cand, u64hex(mod_base + scan_off),
 				     u64hex(scan_off), v, usage, ngroups);
-				/* Prefer INVALID/target over a stale uid so a
+				/* Prefer INVALID/target over an old uid so a
 				 * stray lookalike never outranks the real
 				 * first-crown slot. */
-				if (v == 0xffffffffu || v == want) {
+				if (v == KSU_INVALID_UID || v == want) {
 					if (!mu)
 						mu = mod_base + scan_off;
-				} else if (!mu_stale) {
-					mu_stale = mod_base + scan_off;
+				} else {
+					/* Old app-uid candidate: the slot still
+					 * holds the previous manager's uid. Keep
+					 * every offset so an ambiguous scan can
+					 * be reported instead of guessed. */
+					if (n_old_uid < 8)
+						old_uid_va[n_old_uid] =
+							mod_base + scan_off;
+					n_old_uid++;
+					if (!mu_old_uid)
+						mu_old_uid = mod_base + scan_off;
 				}
 				if (++n_cand >= 8)
 					break;
 			}
-			if (!mu)
-				mu = mu_stale;
+			if (!mu) {
+				/* More than one old app-uid candidate means
+				 * the usage/ngroups discriminator did not
+				 * single out the manager slot. Never guess:
+				 * re-crowning the wrong slot would corrupt
+				 * module data. */
+				if (n_old_uid > 1) {
+					int i;
+
+					LOGI("[physrw] P4.5: %d old app-uid "
+					     "candidates — ambiguous, ABORT "
+					     "(zero writes)", n_old_uid);
+					for (i = 0; i < n_old_uid && i < 8; i++)
+						LOGI("[physrw] P4.5:   old-uid "
+						     "candidate @%s (image off "
+						     "%s)", u64hex(old_uid_va[i]),
+						     u64hex(old_uid_va[i] -
+							    mod_base));
+					goto restore;
+				}
+				mu = mu_old_uid;
+			}
 			if (!mu) {
 				LOGI("[physrw] P4.5: ksu_manager_uid signature "
 				     "not found in [0x8000,%s) — ABORT "
@@ -4502,7 +4535,7 @@ static int run_child(int round)
 						}
 						/* 3: the ABI litmus — the NEXT
 									 * prctl in THIS process must
-									 * return 11872 (or the panic
+									 * return 32680 (or the panic
 									 * happens here, which is
 									 * equally diagnostic). */
 									{
@@ -4637,7 +4670,7 @@ ksu_loaded:
 					     "WITHOUT kernelsu");
 				}
 				/* ABI check: prctl(0xDEADBEEF,
-				 * CMD_GET_VERSION=2, &ver) → 11872 */
+				 * CMD_GET_VERSION=2, &ver) → 32680 */
 				errno = 0;
 				kver = 0;
 				ret = syscall(SYS_prctl, 0xDEADBEEFULL, 2ULL,
@@ -4872,14 +4905,14 @@ int main(int argc, char **argv)
 	 * before any root chain work. Missing file -> argv[4]; a PRESENT but
 	 * invalid file is fatal (it means the host wrote garbage). */
 	if (g_mode_physrw) {
-		int ur = t37_resolve_manager_uid(KSU_MANAGER_UID_FILE,
+		int uid_res = t37_resolve_manager_uid(KSU_MANAGER_UID_FILE,
 						 argc > 4 ? argv[4] : NULL,
 						 &g_manager_uid,
 						 &g_manager_uid_src);
 
-		if (ur != 1) {
+		if (uid_res != 1) {
 			LOGI("[t37] FATAL: manager uid %s (%s%s)",
-			     ur < 0 ? "invalid" : "missing",
+			     uid_res < 0 ? "invalid" : "missing",
 			     KSU_MANAGER_UID_FILE,
 			     argc > 4 ? " / argv[4]" : "");
 			return 4;

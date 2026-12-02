@@ -24,7 +24,7 @@ Install the m1s release APK (checksum table below) → launch Shizuku via the in
 
 | File | md5 / content |
 |---|---|
-| `assets/probe/bin/t37_dryrun3` (dynamic crown, uapi 5) | `aca408ef07936daf5edcf7ce1ba94b2d` |
+| `assets/probe/bin/t37_dryrun3` (dynamic crown, uapi 5) | `ca397b469ee7fb41da389bf82bb59f95` |
 | `assets/ko/kernelsu.ko` (uapi 5, KSU_VERSION 32680) | `e6d8c7b75b3eea87b91e04bc7439a1aa` |
 | `assets/ko/ksu-hook-set` | content `0x1F` |
 | `assets/ko/resukisu.ko`(ReSukiSU @ ee1cdc53) | `96aa20363a9b6e28bad30192f3a4be84` |

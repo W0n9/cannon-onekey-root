@@ -56,7 +56,7 @@ public class M1sService extends IM1sService.Stub {
             "md5sum t37_dryrun3 kernelsu.ko ko-kernelsu.ko ko-resukisu.ko 2>&1",
             "echo \"[m1s] ksu-hook-set=$(cat ksu-hook-set 2>/dev/null || echo MISSING)\"",
             "PKG=" + pkg,
-            "MUID=$(dumpsys package $PKG | sed -n 's/.*userId=\\([0-9]*\\).*/\\1/p' | head -1)",
+            "MUID=$(dumpsys package $PKG | grep -oE 'userId=[0-9]+' | cut -d= -f2 | awk '$1 >= 10000 && $1 <= 99999' | head -1)",
             "case \"$MUID\" in ''|*[!0-9]*) MUID=;; esac",
             "if [ -z \"$MUID\" ] || [ \"$MUID\" -lt 10000 ] || [ \"$MUID\" -gt 99999 ]; then echo \"[m1s] FATAL: manager uid not an app uid (uid=$MUID, pkg=$PKG)\"; exit 6; fi",
             "echo \"[m1s] manager uid=$MUID ($PKG)\"",

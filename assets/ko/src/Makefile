@@ -1,7 +1,7 @@
 # External-module build for KernelSU v0.9.5 (table-hook variant, cannon 4.14)
 # Usage:
 #   make -C <kernel-out> M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-#        CC=clang CLANG_TRIPLE=aarch64-linux-gnu- KSU_VERSION=11872 modules
+#        CC=clang CLANG_TRIPLE=aarch64-linux-gnu- KSU_VERSION=32680 modules
 
 kernelsu-objs := ksu.o
 kernelsu-objs += allowlist.o

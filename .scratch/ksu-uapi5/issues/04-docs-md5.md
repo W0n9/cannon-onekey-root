@@ -1,6 +1,6 @@
 # 04 — 文档与资产 md5 表
 
-Status: backburner
+Status: resolved
 Blocked by: 01, 02, 03
 Spec: `.scratch/ksu-uapi5/spec.md` §4.4
 

@@ -8,7 +8,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DST=/data/local/tmp
 
 # ---- md5 对拍表(与 docs/oneclick-root-guide.md §3、docs/resukisu-bringup-notes.md §5 一致) ----
-MD5_PROBE=aca408ef07936daf5edcf7ce1ba94b2d   # t37_dryrun3(uapi5:加冕 UID 动态化)
+MD5_PROBE=ca397b469ee7fb41da389bf82bb59f95   # t37_dryrun3(uapi5:加冕 UID 动态化)
 MD5_KO=e6d8c7b75b3eea87b91e04bc7439a1aa      # kernelsu 模 ko(uapi5 v3.3.1 / KSU_VERSION 32680)
 MD5_RESU=96aa20363a9b6e28bad30192f3a4be84    # resukisu 模 ko(ReSukiSU cannon-port @ ee1cdc53)
 MD5_HELLO=f1e1233d                            # hello.ko(探针自检件,host 无副本,仅设备侧条件校验,前 8 位)

@@ -4,12 +4,27 @@
 # 纪律(2026-09-30 拍板):uptime 门禁已取消,开机即可跑;
 # 唯一保留失败驱动护栏——连续 panic≥2 后冷静 70 分钟(uptime≥4200s)再单次试,仍炸先读 pstore 现场别再试。
 # 双模说明与支持矩阵:docs/resukisu-bringup-notes.md
+# ---- 小工具(scripts/tests/test_manager_uid.sh 可 source 本脚本引用) ----
+die() { echo "ROOT FAIL: $*" >&2; exit 1; }
+md5_of() { adb shell "md5sum $1 2>/dev/null" | awk '{print $1}' | tr -d '\r'; }
+# dumpsys package 可能先吐出 sharedUser 的 userId(如 1000);只取 app uid
+# (10000..99999) 的第一个,避免把坏值写进 ksu-manager-uid。
+uid_from_dumpsys() {
+  { grep -oE 'userId=[0-9]+' | cut -d= -f2 \
+      | awk '$1 >= 10000 && $1 <= 99999' | head -1; } || true
+}
+
+# 被测试 source 时只暴露上面的函数,不跑链。
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then
+  return 0
+fi
+
 set -euo pipefail
 
 DST=/data/local/tmp
 
 # ---- 资产 md5 对拍表(与 docs/resukisu-bringup-notes.md §5 一致) ----
-MD5_PROBE=aca408ef07936daf5edcf7ce1ba94b2d     # t37_dryrun3(uapi5:加冕 UID 动态化,读 ksu-manager-uid)
+MD5_PROBE=ca397b469ee7fb41da389bf82bb59f95     # t37_dryrun3(uapi5:加冕 UID 动态化,读 ksu-manager-uid)
 MD5_KO_KSU=e6d8c7b75b3eea87b91e04bc7439a1aa      # kernelsu 模:uapi5(v3.3.1 / KSU_VERSION 32680)
 MD5_KO_RESU=96aa20363a9b6e28bad30192f3a4be84     # resukisu 模:ReSukiSU cannon-port @ ee1cdc53
 
@@ -49,8 +64,8 @@ fi
 echo "生效 ko: $MODE ($CUR)"
 
 # ---- 3.5 取当前管理器 UID(uapi5 动态加冕;探针从 $DST/ksu-manager-uid 读,spec §4.3) ----
-MGR_UID="$(adb shell "dumpsys package $PKG | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1" | tr -d '\r')"
-# dumpsys 可能先吐出 sharedUser 的 userId(如 1000);只接受 app uid,避免把坏值写进文件
+MGR_UID="$(adb shell "dumpsys package $PKG" | tr -d '\r' | uid_from_dumpsys)"
+# dumpsys 可能先吐出 sharedUser 的 userId(如 1000);uid_from_dumpsys 只接受 app uid
 case "$MGR_UID" in
   ''|*[!0-9]*) die "管理器 UID 非 app uid: $MGR_UID ($PKG)";;
 esac
