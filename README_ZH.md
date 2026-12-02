@@ -28,11 +28,12 @@ Redmi Note 9 5G(cannon)专用免解 BL 一键 root:运行时内核漏洞链,不�
 | `assets/ko/ksu-hook-set` | 内容 `0x1F` |
 | `assets/ko/resukisu.ko`(ReSukiSU @ ee1cdc53) | `96aa20363a9b6e28bad30192f3a4be84` |
 | `assets/manager-apk/ReSukiSU_v4.2.0-rc3_35171-arm64-v8a-release.apk` | `bc324b81f47f9087317582657e4e922f` |
-| `assets/manager-apk/KernelSU_v3.3.0_32601-release.apk` | `b1b4b931209c2b1215914f85d9741aba` |
+| `assets/manager-apk/KernelSU_v3.3.0_32601-release.apk`(回滚用,uapi 2) | `b1b4b931209c2b1215914f85d9741aba` |
+| `assets/manager-apk/KernelSU_v3.3.1_32680-release.apk`(默认,uapi 5) | `c8d438ea5948522bfb5911da6ff3d91e` |
 | `hello.ko`(探针自检件,host 无副本,设备侧条件校验) | `f1e1233d`(前 8 位) |
-| m1s release APK(B 形态,双模,`com.ghostlock.m1s`) | 待重建/发布时更新(源码已到 v7.0,勿用旧 md5) |
+| m1s release APK(B 形态,双模,`com.ghostlock.m1s`) | v7.1 发布中,md5 以 CI 产物实算为准 |
 
-> `assets/manager-apk/` 内自带的管理器 APK 仍是 v3.3.0(uapi 2);uapi 5 的目标是上游 KernelSU **v3.3.1(32680-5)**,需另行安装。uapi 5 的 ko 配旧管理器会出现 uapi 不匹配。
+> `assets/manager-apk/` 现在同时收录 KernelSU **v3.3.1(32680-5,默认)** 与 **v3.3.0(32601,uapi 2,回滚用)**;uapi 5 的 ko 必须配 v3.3.1 管理器,配旧管理器会出现 uapi 不匹配。回滚到 uapi 2 需同时回退 ko 到旧版本。
 
 ## 纪律(必读)
 
@@ -47,7 +48,7 @@ Redmi Note 9 5G(cannon)专用免解 BL 一键 root:运行时内核漏洞链,不�
 ```
 assets/probe/    探针源码 + 日常件 t37_dryrun3
 assets/ko/       kernelsu.ko(uapi 5)+ 模块源码(4.14 非 GKI 自改版)+ hook 掩码
-assets/manager-apk/  KernelSU manager v3.3.0(上游 release)
+assets/manager-apk/  KernelSU manager v3.3.1(默认)+ v3.3.0(回滚)
 assets/m0a/      M0a 能力探针(诊断工具,可选)
 app/m1s/         B 形态壳 app(gradle 工程;资产内嵌自愈;Shizuku)
 manager/KernelSU/    管理器上游源码树(许可与出处参考)
