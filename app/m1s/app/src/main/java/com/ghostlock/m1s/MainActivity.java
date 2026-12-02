@@ -39,7 +39,7 @@ import rikka.shizuku.Shizuku;
  * B(大圆钮)/C(终端流)废弃。状态机与跑链语义一行未动。
  *
  * v6(2026-10-08,双模):分段选 kernelsu|resukisu(记住上次选择),传给
- * startChain(mode);验收文案按模——kernelsu 应见「工作中 v3.3.0 (32601-2)」
+ * startChain(mode);验收文案按模——kernelsu 应见「工作中 v3.3.1 (32680-5)」
  * 且 ARMED 出现,resukisu 应见「工作中 [Built-in] [越狱模式] 35186/4」且
  * ARMED 缺席是预期(无 prctl 通道,docs/resukisu-bringup-notes.md §3)。
  * 切换 ko 须重启后首跑生效(EEXIST),服务侧有守卫,UI 提示说明。
@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
                         hero("✓", C_OK_DOT, C_OK_BG, "ROUND OK", srv);
                         showBanner(C_OK_BG, C_OK_INK, MODE_RESU.equals(savedMode())
                                 ? "✓ ROUND OK — 开 ReSukiSU 管理器应见「工作中 [Built-in] [越狱模式] 35186/4」(ARMED 缺席是预期)"
-                                : "✓ ROUND OK — 开 KernelSU 管理器应见「工作中 v3.3.0 (32601-2)」,且 ARMED 出现");
+                                : "✓ ROUND OK — 开 KernelSU 管理器应见「工作中 v3.3.1 (32680-5)」,且 ARMED 出现");
                         break;
                     case REFUSE:
                         hero("⊘", C_WARN_DOT, C_WARN_BG, "探针拒跑", srv);
@@ -599,7 +599,7 @@ public class MainActivity extends Activity {
                 final String mode = savedMode();
                 String managerHint = MODE_RESU.equals(mode)
                         ? "ReSukiSU 管理器(com.resukisu)应见「工作中 [Built-in] [越狱模式] 35186/4」"
-                        : "KernelSU 管理器(me.weishu)应见「工作中 v3.3.0 (32601-2)」";
+                        : "KernelSU 管理器(me.weishu)应见「工作中 v3.3.1 (32680-5)」";
                 new AlertDialog.Builder(this)
                         .setTitle("一键 root(" + mode + ")")
                         .setMessage("将 force-stop 管理器/安全中心,并在 Shizuku shell 域运行 "
