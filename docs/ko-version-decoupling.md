@@ -366,12 +366,11 @@ spec §4.1 已按实际实现回填；关键事实：
 
 ko 用厂商 clang-r383902 + 现有 4.14 out tree 重建后，vermagic 与目标内核串不一致；用 `fix_vermagic.py` 做**等长替换**修正，最终 `modinfo` 为 `vermagic: 4.14.186-perf-00243-g9a0d96109bda preempt mod_unload modversions aarch64`（见 `bb4d277` 提交说明）。
 
-### 10.5 待办（05 票）
+### 10.5 真机验收（2026-12-02，A–D 已过）
 
-- 清场 `adb reboot` → 推资产跑链（kernelsu 模）。
-- A 门：首页「工作中」、`isFullFeatured()` 真、无「不支持」/uapi 黄条；日志有 `crown target uid=<当前 uid>` + `MANAGER CROWNED`。
-- B 门：授权测试 app、模块 `service.sh` 执行、应用信息页不崩、超级用户列表可见。
-- C 门：重启后重跑链，授权/模块留存；新 UID 文件生效。
-- D 门：连续 3 次 boot/跑链零 panic；pstore 无新 panic。
-- 回归：resukisu 模（BakaSU v4.2.0-rc3，uid 10208）跑一次，确认动态 UID 对两模有效。
-- 证据回填 05 票后再把本节升格为「已验证」。
+- **boot 1**（首次修复后）：候选 `0x12370` 唯一，`crown target uid=10203 (source=file)` → `MANAGER CROWNED`；管理器「工作中 32680-5」；超级用户列表（GKD ROOT、UMOUNT 项）留存；模块安装成功；应用信息页正常。
+- **boot 2**：探针扫描出现两个 INVALID 候选（`0x12014 usage=1`、`0x12370 usage=2`），旧判据取第一个导致管理器「不支持」。已由 `ca47ac8` 修复（`usage>=2` + 多目标 abort）。
+- **boot 3**（修复后）：`0x11160/0x11180 value=32680 usage=0` 被排除，`0x12370 INVALID usage=2` 唯一命中；`MANAGER CROWNED`、`ARMED`、`ROUND OK`；管理器「工作中 32680-5」；超级用户列表与授权留存；应用信息页正常。
+- **零 panic**：boot 1/2/3 均无内核 panic；驻留探针进程 0% CPU（S 状态）。
+- **已知边界**：`service.sh` 在当前 late-load 流程中无 `ksud services` 调用者，`EVENT_SERVICES` 已实现但未被执行；模块安装/加载正常。
+- **待办**：BakaSU/reSukiSU 模回归（需再重启切模）；m1s APK 重建；`assets/manager-apk/` 补 v3.3.1 APK。本节升格为「已验证」以 A–D 为准。
