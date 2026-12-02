@@ -31,7 +31,7 @@ Redmi Note 9 5G(cannon)专用免解 BL 一键 root:运行时内核漏洞链,不�
 | `assets/manager-apk/KernelSU_v3.3.0_32601-release.apk`(回滚用,uapi 2) | `b1b4b931209c2b1215914f85d9741aba` |
 | `assets/manager-apk/KernelSU_v3.3.1_32680-release.apk`(默认,uapi 5) | `c8d438ea5948522bfb5911da6ff3d91e` |
 | `hello.ko`(探针自检件,host 无副本,设备侧条件校验) | `f1e1233d`(前 8 位) |
-| m1s release APK(B 形态,双模,`com.ghostlock.m1s`) | v7.1 发布中,md5 以 CI 产物实算为准 |
+| m1s release APK(B 形态,双模,`com.ghostlock.m1s`) | v7.1 / `0e0802cb5ea4c0e71c2d0a035c58d079`(3,869,709 B) |
 
 > `assets/manager-apk/` 现在同时收录 KernelSU **v3.3.1(32680-5,默认)** 与 **v3.3.0(32601,uapi 2,回滚用)**;uapi 5 的 ko 必须配 v3.3.1 管理器,配旧管理器会出现 uapi 不匹配。回滚到 uapi 2 需同时回退 ko 到旧版本。
 
