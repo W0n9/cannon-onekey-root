@@ -1,6 +1,6 @@
 # 02 — ko uapi 5 适配
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Spec: `.scratch/ksu-uapi5/spec.md` §4.2
 

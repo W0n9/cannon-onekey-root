@@ -345,16 +345,20 @@ done
 
 | 文件 | md5 | 大小 |
 |---|---|---|
-| `assets/probe/bin/t37_dryrun3` | `aca408ef07936daf5edcf7ce1ba94b2d` | 805960 B |
+| `assets/probe/bin/t37_dryrun3` | `ca397b469ee7fb41da389bf82bb59f95` | 806856 B |
 | `assets/ko/kernelsu.ko` | `e6d8c7b75b3eea87b91e04bc7439a1aa` | 3697688 B |
 
 - ko 报 uapi 5、`KSU_VERSION=32680`；vermagic 保持 `4.14.186-perf-00243-g9a0d96109bda`。
 - `assets/ko/resukisu.ko`（`96aa20363a9b6e28bad30192f3a4be84`）与 `ksu-hook-set`（`0x1F`）未变。
 
-### 10.3 两处实现偏离（相对 spec §4.1 字面）
+### 10.3 探针加冕实现细节
 
-1. **扫描过滤放宽**：spec 字面是 `v != 0xffffffffu && v != want`；实现改为接受任意合理 app uid（`t37_is_app_uid(v)`），优先 INVALID/`want`，并另记 `mu_stale` 作为旧 app uid 候选。原因：改冠时槽位里是**旧** uid，按字面过滤会永远找不到该槽，无法执行 re-crown；`usage`/`ngroups` 判别式继续负责排除近似值。
-2. **页别名预值校验改为 `w_al == cur`**：原代码要求写入前两通道都读到 `0xffffffff`；改冠时预值是旧 app uid。实现比较两通道与**当前值 `cur`** 相等，保持「写入前双通道一致」的原有安全语义。
+spec §4.1 已按实际实现回填；关键事实：
+
+1. **扫描过滤放宽**：接受任意合理 app uid（`t37_is_app_uid(v)`），优先 `KSU_INVALID_UID`/`want`，旧 app uid 候选单独计数。原因：改冠时槽位里是**旧** uid，按字面 `v != INVALID && v != want` 过滤会永远找不到该槽，无法执行 re-crown；`usage`/`ngroups` 判别式继续负责排除近似值。
+2. **多候选 abort**：没有 INVALID/`want` 候选时，旧 app-uid 候选恰好 **1 个**才改冠；**多于 1 个**时打印全部候选偏移并 `ABORT (zero writes)`，不再取第一个。
+3. **页别名预值校验为 `w_al == cur`**：首次加冕两通道均为 `KSU_INVALID_UID`，改冠时为旧 app uid；实现比较两通道与**当前值 `cur`** 相等，保持「写入前双通道一致」的原有安全语义。
+4. **命名常量**：探针以 `KSU_INVALID_UID`（`0xffffffffu`）表示未加冕，与 ko `manager.h` 同义；内部变量 `mu_old_uid` / `uid_res` 明确语义。
 
 ### 10.4 ko 构建的 vermagic 修复
 

@@ -38,12 +38,13 @@
   - 优先读 `/data/local/tmp/ksu-manager-uid`（十进制文本）；
   - 缺失时可选 `argv[4]`；
   - 两者都没有 → 打 `FATAL: manager uid missing` 并退出，不跑链。
-- 校验 UID 为合理 app uid（`10000..99999`），拒绝 `0xffffffff`。
-- 三处硬编码替换为 `want`：
-  - 扫描过滤：`v != 0xffffffffu && v != want`
-  - 写入目标：`want`
-  - 回读校验：`v32 == want`
-- 允许**改冠**：当 `cur` 是合理 app uid 且 `!= want` 时，打印 `re-crown old=%u new=%u` 后继续经现有页别名校验写入；`cur` 为其他非 INVALID 值仍按布局漂移中止。
+- 校验 UID 为合理 app uid（`10000..99999`），拒绝 `0xffffffff`（探针内命名常量 `KSU_INVALID_UID`，与 ko `manager.h` 同义）。
+- 扫描过滤：在模块映射内按 4 字节步长扫描，接受 `KSU_INVALID_UID`、`want` 以及**任意合理 app uid**（`t37_is_app_uid`）。原因：改冠时槽位里是**旧** manager uid，若按 `v != INVALID && v != want` 过滤会永远找不到该槽位。
+- 候选判别式：每个候选必须同时满足紧邻的 `root_groups.usage ∈ [1,4096]` 且 `ngroups == 0`；INVALID/`want` 候选优先作为写入槽位。
+- 多候选处理：若没有 INVALID/`want` 候选，旧 app-uid 候选恰好 **1 个**时才改冠；**多于 1 个**时打印全部候选偏移并 `ABORT (zero writes)`，绝不取第一个。
+- 写入目标：`want`；回读校验：`v32 == want`。
+- 页别名预值校验：模块映射读值 `cur` 与线性别名读值 `w_al` 必须相等（`w_al == cur`）；首次加冕两者均为 `KSU_INVALID_UID`，改冠时两者均为旧 uid。
+- 允许**改冠**：当 `cur` 是合理 app uid 且 `!= want` 时，打印 `re-crown old=%u new=%u` 后继续经上述页别名校验写入；`cur` 为其他非 INVALID 值仍按布局漂移中止。
 - 日志新增：`P4.5: crown target uid=%u (source=file|argv)`。
 - 更新过期注释（含 10239 的说明）。
 
@@ -63,7 +64,7 @@
 
 - `scripts/root.sh`：
   - 按 mode 选包名：`kernelsu → me.weishu.kernelsu`，`resukisu → com.resukisu.resukisu`；
-  - `dumpsys package <pkg> | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1` 取 UID；
+  - `dumpsys package <pkg> | grep -oE 'userId=[0-9]+' | cut -d= -f2 | awk '$1>=10000 && $1<=99999' | head -1` 取 UID（跳过 sharedUser 的 `userId=1000` 等非 app uid）；
   - 取不到 → `die`；
   - 写入 `/data/local/tmp/ksu-manager-uid`；
   - 更新 `MD5_PROBE`。

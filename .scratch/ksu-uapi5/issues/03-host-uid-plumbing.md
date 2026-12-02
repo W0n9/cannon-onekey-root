@@ -1,6 +1,6 @@
 # 03 — Host/App 的 UID 传递
 
-Status: backburner
+Status: resolved
 Blocked by: 01, 02
 Spec: `.scratch/ksu-uapi5/spec.md` §4.3
 

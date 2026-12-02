@@ -1,6 +1,6 @@
 # 01 — 探针动态加冕 UID
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Spec: `.scratch/ksu-uapi5/spec.md` §4.1
 
