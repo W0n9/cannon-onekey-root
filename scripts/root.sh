@@ -9,13 +9,14 @@ set -euo pipefail
 DST=/data/local/tmp
 
 # ---- 资产 md5 对拍表(与 docs/resukisu-bringup-notes.md §5 一致) ----
-MD5_KO_KSU=3f6ab77ed7cae2aecb742492e142edef      # kernelsu 模:v3(v2 + save cred 修复)
+MD5_PROBE=aca408ef07936daf5edcf7ce1ba94b2d     # t37_dryrun3(uapi5:加冕 UID 动态化,读 ksu-manager-uid)
+MD5_KO_KSU=e6d8c7b75b3eea87b91e04bc7439a1aa      # kernelsu 模:uapi5(v3.3.1 / KSU_VERSION 32680)
 MD5_KO_RESU=96aa20363a9b6e28bad30192f3a4be84     # resukisu 模:ReSukiSU cannon-port @ ee1cdc53
 
 MODE="${1:-kernelsu}"
 case "$MODE" in
-  kernelsu) MD5_WANT="$MD5_KO_KSU"; SRC="$DST/ko-kernelsu.ko";;
-  resukisu) MD5_WANT="$MD5_KO_RESU"; SRC="$DST/ko-resukisu.ko";;
+  kernelsu) MD5_WANT="$MD5_KO_KSU"; SRC="$DST/ko-kernelsu.ko"; PKG=me.weishu.kernelsu;;
+  resukisu) MD5_WANT="$MD5_KO_RESU"; SRC="$DST/ko-resukisu.ko"; PKG=com.resukisu.resukisu;;
   *) echo "用法:./root.sh [kernelsu|resukisu]" >&2; exit 1;;
 esac
 
@@ -30,6 +31,8 @@ adb shell 'am force-stop me.weishu.kernelsu; am force-stop com.resukisu.resukisu
 
 # ---- 2. 资产在位自证 ----
 adb shell "test -x $DST/t37_dryrun3" || die "设备无探针,先跑 scripts/install.sh"
+PROBE_MD5="$(md5_of "$DST/t37_dryrun3")"
+[ "$PROBE_MD5" = "$MD5_PROBE" ] || die "设备探针 md5 不符:got=$PROBE_MD5 want=$MD5_PROBE(先跑 scripts/install.sh)"
 
 # ---- 3. 切换生效 ko(探针固定读 kernelsu.ko;cp 幂等) ----
 CUR="$(md5_of "$DST/kernelsu.ko")"
@@ -44,6 +47,16 @@ if [ "$CUR" != "$MD5_WANT" ]; then
   [ "$CUR" = "$MD5_WANT" ] || die "切换后 md5 不符:got=$CUR want=$MD5_WANT"
 fi
 echo "生效 ko: $MODE ($CUR)"
+
+# ---- 3.5 取当前管理器 UID(uapi5 动态加冕;探针从 $DST/ksu-manager-uid 读,spec §4.3) ----
+MGR_UID="$(adb shell "dumpsys package $PKG | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1" | tr -d '\r')"
+# dumpsys 可能先吐出 sharedUser 的 userId(如 1000);只接受 app uid,避免把坏值写进文件
+case "$MGR_UID" in
+  ''|*[!0-9]*) die "管理器 UID 非 app uid: $MGR_UID ($PKG)";;
+esac
+{ [ "$MGR_UID" -ge 10000 ] && [ "$MGR_UID" -le 99999 ]; } || die "管理器 UID 非 app uid: $MGR_UID ($PKG)"
+adb shell "echo $MGR_UID > $DST/ksu-manager-uid"
+echo "管理器 UID: $MGR_UID ($PKG) -> $DST/ksu-manager-uid"
 
 # ---- 4. 一键(全自动:uname 硬门 → slide 自采双采门 → root 链 → ashmem blob 修复 → finit 载 ko → de-CFI → ARM → 加冕 → 自清场) ----
 # 42-r129:跑链前开 teardown——清 victim 悬空 pi_blocked_on,使其 pause 停放(0% CPU);
@@ -62,7 +75,7 @@ case "$MODE" in
     if ! adb shell "grep -q 'ARMED' $DST/t37-last.log"; then
       echo 'WARN: ARMED 缺席——本 boot 实际驻留的可能不是 kernelsu ko(切换须重启后首次跑链才生效),建议 adb reboot 后重跑。' >&2
     fi
-    echo 'ROOT DONE。开 KernelSU 管理器(me.weishu)应显示「工作中 v3.3.0 (32601-2)」。';;
+    echo 'ROOT DONE。开 KernelSU 管理器(me.weishu)应显示「工作中 v3.3.1 (32680-5)」。';;
   resukisu)
     echo 'ROOT DONE。开 ReSukiSU 管理器(com.resukisu)应显示绿卡「工作中 [Built-in] [越狱模式] 35186/4」。'
     echo '注:ARMED 标记缺席是预期(ReSukiSU 无 prctl 通道);跑链后新装/重装的管理器 app 需重启+重跑链才被识别(throne 扫包时序,44#§3)。';;

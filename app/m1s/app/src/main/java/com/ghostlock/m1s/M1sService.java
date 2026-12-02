@@ -36,9 +36,10 @@ public class M1sService extends IM1sService.Stub {
      * v6:模相关仅验收文案与复打清单(生效位已在 ensureAssets 按所选模对拷就位)。 */
     private static String scriptFor(String mode) {
         boolean resu = "resukisu".equals(mode);
+        String pkg = resu ? "com.resukisu.resukisu" : "me.weishu.kernelsu";
         String okMsg = resu
             ? "[m1s] done ✓ ROUND OK — 开 ReSukiSU 管理器(com.resukisu)应见「工作中 [Built-in] [越狱模式] 35186/4」;ARMED 缺席是预期(无 prctl 通道)"
-            : "[m1s] done ✓ ROUND OK — 管理器应见「工作中 v3.3.0 (32601-2)」(pstore 取证约 60s 后由驻留进程落盘)";
+            : "[m1s] done ✓ ROUND OK — 管理器应见「工作中 v3.3.1 (32680-5)」(pstore 取证约 60s 后由驻留进程落盘)";
         return String.join("\n",
             "echo \"[m1s] uid=$(id -u) selinux=$(cat /proc/self/attr/current 2>/dev/null)\"",
             "up=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)",
@@ -54,6 +55,12 @@ public class M1sService extends IM1sService.Stub {
             "echo '[m1s] 资产在位复打(双保险,自愈已在 Java 侧完成):'",
             "md5sum t37_dryrun3 kernelsu.ko ko-kernelsu.ko ko-resukisu.ko 2>&1",
             "echo \"[m1s] ksu-hook-set=$(cat ksu-hook-set 2>/dev/null || echo MISSING)\"",
+            "PKG=" + pkg,
+            "MUID=$(dumpsys package $PKG | sed -n 's/.*userId=\\([0-9]*\\).*/\\1/p' | head -1)",
+            "case \"$MUID\" in ''|*[!0-9]*) MUID=;; esac",
+            "if [ -z \"$MUID\" ] || [ \"$MUID\" -lt 10000 ] || [ \"$MUID\" -gt 99999 ]; then echo \"[m1s] FATAL: manager uid not an app uid (uid=$MUID, pkg=$PKG)\"; exit 6; fi",
+            "echo \"[m1s] manager uid=$MUID ($PKG)\"",
+            "echo \"$MUID\" > /data/local/tmp/ksu-manager-uid",
             "echo '[m1s] === 一键: ./t37_dryrun3 physrw 1 ==='",
             "rm -f /data/local/tmp/t37-last.log",
             "touch /data/local/tmp/t37-teardown",
