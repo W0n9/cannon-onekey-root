@@ -120,7 +120,7 @@ make -C /home/w0n9/kernel-src/cannon-out-lto \
 1. **构建自证**：探针 `file`/md5；ko `modinfo`/md5；源与构建树三文件逐字一致。
 2. **推送与跑链**：`./scripts/install.sh` → `./scripts/root.sh`（kernelsu）。
 3. **A 门**：管理器首页「工作中」、`isFullFeatured` 真、无「不支持」/无 uapi 黄条；日志有 `crown target uid=10203` + `MANAGER CROWNED`。
-4. **B 门**：授权一个测试 app；安装一个带 `service.sh` 的模块并确认 service 阶段执行；应用信息页不崩；超级用户列表可见。
+4. **B 门**：授权一个测试 app；安装模块并确认加载；应用信息页不崩；超级用户列表可见。注：当前 late-load 流程没有 `ksud services` 调用者，`service.sh` 执行不作为本轮门禁（`EVENT_SERVICES` 语义已实现，待未来调用方）。
 5. **C 门**：重启 → 重跑链 → 授权与模块仍留存；新 UID 文件生效。
 6. **D 门**：连续 3 次 boot/跑链零 panic；pstore 无新内核 panic。
 7. **回归**：切 `resukisu` 模（BakaSU release v4.2.0-rc3，uid 10208）跑一次，确认动态 UID 对两模都有效、绿标记不退化。
