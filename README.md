@@ -32,7 +32,7 @@ Install the m1s release APK (checksum table below) → launch Shizuku via the in
 | `assets/manager-apk/KernelSU_v3.3.0_32601-release.apk` (rollback, uapi 2) | `b1b4b931209c2b1215914f85d9741aba` |
 | `assets/manager-apk/KernelSU_v3.3.1_32680-release.apk` (default, uapi 5) | `c8d438ea5948522bfb5911da6ff3d91e` |
 | `hello.ko` (probe self-test module; no host copy, device-side conditional check) | `f1e1233d` (first 8 hex) |
-| m1s release APK (form B, dual-mode, `com.ghostlock.m1s`) | v7.1 release in progress; md5 computed from the CI artifact |
+| m1s release APK (form B, dual-mode, `com.ghostlock.m1s`) | v7.1 / `0e0802cb5ea4c0e71c2d0a035c58d079` (3,869,709 B) |
 
 > `assets/manager-apk/` now bundles KernelSU **v3.3.1 (32680-5, default)** and **v3.3.0 (32601, uapi 2, rollback)**. The uapi 5 ko requires the v3.3.1 manager; pairing it with the old manager shows a uapi mismatch. Rolling back to uapi 2 also requires rolling back the ko.
 
