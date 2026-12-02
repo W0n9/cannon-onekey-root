@@ -1,0 +1,52 @@
+# 每次分支提交 / PR 都构建 m1s debug APK 并跑 host 测试。
+# 与 release.yml 分开:这里不读签名 secrets、不发布任何产物,只证明代码可编译、测试可通过。
+# 内嵌资产由 app/m1s/app/build.gradle 的 generateAssetHashes 在构建期同步并实算 md5,
+# 因此 debug 构建同时覆盖 assets/ 下探针与 ko 的存在性。
+name: build
+
+on:
+  push:
+    branches: ['**']   # 只跑分支提交;tag 推送交给 release.yml
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Android SDK 平台就位(runner 镜像自带则秒过)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: 构建 debug APK
+        working-directory: app/m1s
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: host 测试 —— 加冕槽位选择
+        run: |
+          cc -std=c11 -Wall -Wextra -O0 \
+            -o "$RUNNER_TEMP/t37_crown_select_test" \
+            assets/probe/tests/t37_crown_select_test.c
+          "$RUNNER_TEMP/t37_crown_select_test"
+
+      - name: host 测试 —— 管理器 UID 提取
+        run: bash scripts/tests/test_manager_uid.sh
