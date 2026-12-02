@@ -39,3 +39,5 @@ Spec: `.scratch/ksu-uapi5/spec.md` §6
 - 剩余：BakaSU/reSukiSU 回归（需再重启切模）；m1s APK 重建与 `assets/manager-apk/` 的 v3.3.1 补件属发布侧。
 - 2026-12-02 BakaSU/reSukiSU 回归**通过**：`root.sh resukisu` 写 uid 10208；候选 `off 0x1e9b0 value=INVALID usage=63` 唯一命中，`MANAGER CROWNED`、`ROUND OK`；ReSukiSU 管理器「工作中 / Built-in / 越狱模式」，驱动 `35186/4`、管理器 `v4.2.0-rc3 (35171/4)`；无 ARMED 属预期（无 prctl 通道）。随后 reboot 切回 kernelsu：`0x12370 usage=2` 唯一命中，管理器恢复「工作中 32680-5」。
 - **结论**：A–D 门与双模回归全部通过；05 票 resolved。发布侧尾巴（m1s APK 重建、v3.3.1 管理器 APK 资产）转 06 票。
+- **观测（未定谳，不阻塞）**：每次 boot 均出现 `r34: page plant ENCODE FAIL (0x678)` / `r34 kread target plant FAIL` 与 `teardown: victim task walk FAIL`；随后仍 `UID 0`、`ARMED`、`MANAGER CROWNED`、`ROUND OK`，驻留探针进程 0% CPU（S 状态）。与本轮 uapi 5 改动的关系未定，留待后续排查。
+- **环境备注**：设备无 `hello.ko`（探针可选自检件），探针调用点为 `fd>=0` 才加载，缺失不影响链路。
