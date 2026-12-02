@@ -1,7 +1,7 @@
 # KernelSU 版本解耦调研：cannon-onekey 能否像 ghostlock-app 一样免重编
 
-- 状态：调研稿（2026-12-02）
-- 范围：只回答「root 能否不跟 KernelSU 版本强绑定」，不含实现改动
+- 状态：调研稿（2026-12-02）；实现记录已回填，见 §10（uapi 5 / 动态加冕已落地，真机验收待 05 票）
+- 范围：调研回答「root 能否不跟 KernelSU 版本强绑定」；实现结果回填在 §10
 - 结论先行：**不能照搬 ghostlock-app 的零编译路径；但「每版管理器都要重编」也不是必然——真正的绑定是 uapi 版本，不是管理器的版本号。**
 
 ---
@@ -12,7 +12,7 @@
 2. cannon 的 ko 有两层绑定：
    - **硬绑定**：ko ↔ 设备内核（4.14.186 MTK 的结构布局/ABI）。只有 OTA/换内核才必须重编，与 KernelSU 版本无关。
    - **软绑定**：ko ↔ 管理器的 **uapi 版本**（以及最低内核版本常量）。版本号大小只影响提示，不影响 root 功能。
-3. 当前 ko 报 `version=32601, uapi=2`，配套管理器 v3.3.0 的 `managerUAPIVersion` 实测也是 **2**（APK 反汇编 `mov w0, #0x2`）。因此配套组合全功能。
+3. 调研时基线：ko 报 `version=32601, uapi=2`，配套管理器 v3.3.0 的 `managerUAPIVersion` 实测也是 **2**（APK 反汇编 `mov w0, #0x2`）。因此配套组合全功能。（2026-12-02 实现后现役 ko 已重建为 uapi 5 / `KSU_VERSION=32680`，见 §10。）
 4. 管理器升级时分三种情况：
    - 只变 versionCode、uapi 不变 → **不需要重编**；
    - uapi 抬升 → `isFullFeatured()` 变 false，需要补 supercall 命令并重编。**实测（2026-12-02）：v3.3.0 = uapi 2；最新 release v3.3.1 = uapi 5；main = uapi 6。** 也就是说，从现役 v3.3.0 升到最新 v3.3.1，A 方案（只抬版本号）不够，必须移植 uapi 3→5 的增量；
@@ -221,7 +221,7 @@ android16-6.12_kernelsu.ko  android17-6.18_kernelsu.ko
 2. **uapi 2→5 增量移植的难度未评估**。3（scoped fd）、4（BUNDLED 标志）、5（EVENT_SERVICES）在 4.14 上的实现路径需要单独设计，可能牵动 fd 通道与 init 事件，不是纯常量改动。
 2. **`Natives.kt` 的 `MINIMAL_SUPPORTED_KERNEL` 在 vendored 树中已无引用**，可能已被新逻辑取代；v3.3.0 时代它参与 `requiresNewKernel()`（37# 源码级分析）。升级前要按目标版本重新确认。
 3. **B 的指令定位**：4.14 ko 是 LTO+CFI 构建，`movz` 可能被合并/重排；需要唯一性校验与失败降级。
-4. **探针加冕目标硬编码**：`t37_dryrun.c` 把管理器 uid 写死为 10239（扫描过滤/写入/回读三处），管理器重装换 UID 后无法重冠；需改为动态取值。这是独立于 uapi 的第二处耦合。
+4. ~~**探针加冕目标硬编码**：`t37_dryrun.c` 把管理器 uid 写死为 10239，管理器重装换 UID 后无法重冠；需改为动态取值。~~ **已修复（2026-12-02，见 §10）**：改为读 `/data/local/tmp/ksu-manager-uid`（`argv[4]` 回退），支持 re-crown。
 4. **repack + `ksud late-load` 在 4.14 上未验证**：`ksuinit::load_module` 依赖 GKI 的 load_info/BTF 路径，4.14 是否可用无证据。
 5. **虚高版本号的副作用**：当前上游不按版本号做功能门，但未来版本可能；建议跟版而非虚高。
 
@@ -326,3 +326,46 @@ for t in v3.3.0 v3.3.1 main; do
 done
 # -> v3.3.0: 2, v3.3.1: 5, main: 6
 ```
+
+---
+
+## 10. 实现记录（2026-12-02）
+
+主线 v3.3.1（uapi 5）与动态加冕已落地，分支 `feat/ksu-uapi5`。**真机验收（05 票）尚待执行；在此之前本节只是源码/构建状态，不是设备验证结论。**
+
+### 10.1 commits
+
+| commit | 内容 |
+|---|---|
+| `846be56` | 探针加冕 UID 动态化：读 `/data/local/tmp/ksu-manager-uid`（十进制 app uid，`argv[4]` 回退），校验 10000–99999，缺失/非法打 `FATAL: manager uid missing` 拒跑；支持 `re-crown old=<旧> new=<新>` |
+| `bb4d277` | ko uapi 5 适配：`KERNEL_SU_UAPI_VERSION` 2→5；`EVENT_SERVICES=4` 一次性语义（`POST_FS_DATA` 复位）；默认 `KSU_VERSION=32680`；重建 `kernelsu.ko` |
+| `23723a2` | host/app UID 传递：`root.sh` 按 mode 取 `dumpsys package` 的 `userId` 写文件、取不到即 die；m1s 跑链前同样写；同步 `MD5_PROBE` 与完成提示版本串（32680-5） |
+
+### 10.2 新资产
+
+| 文件 | md5 | 大小 |
+|---|---|---|
+| `assets/probe/bin/t37_dryrun3` | `aca408ef07936daf5edcf7ce1ba94b2d` | 805960 B |
+| `assets/ko/kernelsu.ko` | `e6d8c7b75b3eea87b91e04bc7439a1aa` | 3697688 B |
+
+- ko 报 uapi 5、`KSU_VERSION=32680`；vermagic 保持 `4.14.186-perf-00243-g9a0d96109bda`。
+- `assets/ko/resukisu.ko`（`96aa20363a9b6e28bad30192f3a4be84`）与 `ksu-hook-set`（`0x1F`）未变。
+
+### 10.3 两处实现偏离（相对 spec §4.1 字面）
+
+1. **扫描过滤放宽**：spec 字面是 `v != 0xffffffffu && v != want`；实现改为接受任意合理 app uid（`t37_is_app_uid(v)`），优先 INVALID/`want`，并另记 `mu_stale` 作为旧 app uid 候选。原因：改冠时槽位里是**旧** uid，按字面过滤会永远找不到该槽，无法执行 re-crown；`usage`/`ngroups` 判别式继续负责排除近似值。
+2. **页别名预值校验改为 `w_al == cur`**：原代码要求写入前两通道都读到 `0xffffffff`；改冠时预值是旧 app uid。实现比较两通道与**当前值 `cur`** 相等，保持「写入前双通道一致」的原有安全语义。
+
+### 10.4 ko 构建的 vermagic 修复
+
+ko 用厂商 clang-r383902 + 现有 4.14 out tree 重建后，vermagic 与目标内核串不一致；用 `fix_vermagic.py` 做**等长替换**修正，最终 `modinfo` 为 `vermagic: 4.14.186-perf-00243-g9a0d96109bda preempt mod_unload modversions aarch64`（见 `bb4d277` 提交说明）。
+
+### 10.5 待办（05 票）
+
+- 清场 `adb reboot` → 推资产跑链（kernelsu 模）。
+- A 门：首页「工作中」、`isFullFeatured()` 真、无「不支持」/uapi 黄条；日志有 `crown target uid=<当前 uid>` + `MANAGER CROWNED`。
+- B 门：授权测试 app、模块 `service.sh` 执行、应用信息页不崩、超级用户列表可见。
+- C 门：重启后重跑链，授权/模块留存；新 UID 文件生效。
+- D 门：连续 3 次 boot/跑链零 panic；pstore 无新 panic。
+- 回归：resukisu 模（BakaSU v4.2.0-rc3，uid 10208）跑一次，确认动态 UID 对两模有效。
+- 证据回填 05 票后再把本节升格为「已验证」。

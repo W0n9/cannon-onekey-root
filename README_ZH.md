@@ -13,24 +13,26 @@ Redmi Note 9 5G(cannon)专用免解 BL 一键 root:运行时内核漏洞链,不�
 ```
 双模选择与管理器支持矩阵见 [docs/resukisu-bringup-notes.md](docs/resukisu-bringup-notes.md)。
 
-验收绿标记(设备日志 `/data/local/tmp/t37-last.log`):`ASHMEM LIVE AGAIN` / `UID 0 ACHIEVED` / `ARMED` / `MANAGER CROWNED` / `ROUND OK`;KernelSU 管理器应显示「工作中 (v3.3.0, 32601-2)」。
+验收绿标记(设备日志 `/data/local/tmp/t37-last.log`):`ASHMEM LIVE AGAIN` / `UID 0 ACHIEVED` / `ARMED` / `MANAGER CROWNED` / `ROUND OK`;KernelSU 管理器应显示「工作中 (v3.3.1, 32680-5)」。`root.sh` 会在跑链前按所选模取管理器 app uid 并写入 `/data/local/tmp/ksu-manager-uid`;手工跑链必须自己写该文件,否则探针拒跑。
 
 ## 快速开始(B 形态,独立 app 免电脑)
 
-安装 m1s release APK(资产表见下)→ app 内引导页启动 Shizuku(无线调试直达按钮 + 配对指引)→ 选模(**KernelSU** 主线 / **ReSukiSU**)→ 点「一键 ROOT」。资产(探针 / 两份 ko / hook 掩码)**内嵌 APK**,跑链前自动校验 `/data/local/tmp` 现件 md5,缺失或损坏即从 APK 经 Shizuku shell 解出重写并复验(自愈),**无需 adb 预置资产**。所选模按 root.sh 同款语义对拷到生效位 `kernelsu.ko`;切换模须重启后首次跑链生效(finit EEXIST)。旧版 m1s(v4,debug 签名)与新 release 签名不同,首装需卸载重装并重新授权 Shizuku(一次付清)。
+安装 m1s release APK(资产表见下)→ app 内引导页启动 Shizuku(无线调试直达按钮 + 配对指引)→ 选模(**KernelSU** 主线 / **ReSukiSU**)→ 点「一键 ROOT」。资产(探针 / 两份 ko / hook 掩码)**内嵌 APK**,跑链前按所选模把管理器 app uid 写入 `/data/local/tmp/ksu-manager-uid`,并自动校验该目录现件 md5,缺失或损坏即从 APK 经 Shizuku shell 解出重写并复验(自愈),**无需 adb 预置资产**。所选模按 root.sh 同款语义对拷到生效位 `kernelsu.ko`;切换模须重启后首次跑链生效(finit EEXIST)。旧版 m1s(v4,debug 签名)与新 release 签名不同,首装需卸载重装并重新授权 Shizuku(一次付清)。
 
 ## 资产 md5 对拍表
 
 | 文件 | md5 / 内容 |
 |---|---|
-| `assets/probe/bin/t37_dryrun3` | `a7e54ec1a1a6497c2d5dbcb54b2f4365` |
-| `assets/ko/kernelsu.ko`(v3) | `3f6ab77ed7cae2aecb742492e142edef` |
+| `assets/probe/bin/t37_dryrun3`(动态加冕,uapi 5) | `aca408ef07936daf5edcf7ce1ba94b2d` |
+| `assets/ko/kernelsu.ko`(uapi 5,KSU_VERSION 32680) | `e6d8c7b75b3eea87b91e04bc7439a1aa` |
 | `assets/ko/ksu-hook-set` | 内容 `0x1F` |
 | `assets/ko/resukisu.ko`(ReSukiSU @ ee1cdc53) | `96aa20363a9b6e28bad30192f3a4be84` |
 | `assets/manager-apk/ReSukiSU_v4.2.0-rc3_35171-arm64-v8a-release.apk` | `bc324b81f47f9087317582657e4e922f` |
 | `assets/manager-apk/KernelSU_v3.3.0_32601-release.apk` | `b1b4b931209c2b1215914f85d9741aba` |
 | `hello.ko`(探针自检件,host 无副本,设备侧条件校验) | `f1e1233d`(前 8 位) |
-| m1s release APK v6.0(B 形态,双模,`com.ghostlock.m1s`) | `114289c8110b926b7c05f40c2dcec19d` |
+| m1s release APK(B 形态,双模,`com.ghostlock.m1s`) | 待重建/发布时更新(源码已到 v7.0,勿用旧 md5) |
+
+> `assets/manager-apk/` 内自带的管理器 APK 仍是 v3.3.0(uapi 2);uapi 5 的目标是上游 KernelSU **v3.3.1(32680-5)**,需另行安装。uapi 5 的 ko 配旧管理器会出现 uapi 不匹配。
 
 ## 纪律(必读)
 
@@ -44,7 +46,7 @@ Redmi Note 9 5G(cannon)专用免解 BL 一键 root:运行时内核漏洞链,不�
 
 ```
 assets/probe/    探针源码 + 日常件 t37_dryrun3
-assets/ko/       kernelsu.ko v3 + 模块源码(4.14 非 GKI 自改版)+ hook 掩码
+assets/ko/       kernelsu.ko(uapi 5)+ 模块源码(4.14 非 GKI 自改版)+ hook 掩码
 assets/manager-apk/  KernelSU manager v3.3.0(上游 release)
 assets/m0a/      M0a 能力探针(诊断工具,可选)
 app/m1s/         B 形态壳 app(gradle 工程;资产内嵌自愈;Shizuku)
