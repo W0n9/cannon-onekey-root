@@ -35,7 +35,7 @@ Spec: `.scratch/ksu-uapi5/spec.md` §6
   - `MANAGER CROWNED`（回读 10203）、`ARMED`、`ROUND OK`。
   - 管理器首页「工作中」「版本：32680-5」；超级用户列表留存（GKD ROOT、多应用 UMOUNT）；应用信息页正常，设备稳定。
   - 测试模块安装成功（随后已卸载）；`service.sh` 未被触发——当前 late-load 流程没有 `ksud services` 调用者，`EVENT_SERVICES` 语义已实现但本轮无法验证 service 阶段；不影响 Q9「模块加载」门。
-  - boot 1/2/3 均零 panic；boot 2 的「不支持」是探针选错槽，已由 `ca47ac8` 修复并在 boot 3 复验。
+  - boot 1/2/3 均零 panic；boot 2 的「不支持」是探针选错槽，已由 `b0ca7c6` 修复并在 boot 3 复验。
 - 剩余：BakaSU/reSukiSU 回归（需再重启切模）；m1s APK 重建与 `assets/manager-apk/` 的 v3.3.1 补件属发布侧。
 - 2026-12-02 BakaSU/reSukiSU 回归**通过**：`root.sh resukisu` 写 uid 10208；候选 `off 0x1e9b0 value=INVALID usage=63` 唯一命中，`MANAGER CROWNED`、`ROUND OK`；ReSukiSU 管理器「工作中 / Built-in / 越狱模式」，驱动 `35186/4`、管理器 `v4.2.0-rc3 (35171/4)`；无 ARMED 属预期（无 prctl 通道）。随后 reboot 切回 kernelsu：`0x12370 usage=2` 唯一命中，管理器恢复「工作中 32680-5」。
 - **结论**：A–D 门与双模回归全部通过；05 票 resolved。发布侧尾巴（m1s APK 重建、v3.3.1 管理器 APK 资产）转 06 票。

@@ -337,9 +337,9 @@ done
 
 | commit | 内容 |
 |---|---|
-| `846be56` | 探针加冕 UID 动态化：读 `/data/local/tmp/ksu-manager-uid`（十进制 app uid，`argv[4]` 回退），校验 10000–99999，缺失/非法打 `FATAL: manager uid missing` 拒跑；支持 `re-crown old=<旧> new=<新>` |
-| `bb4d277` | ko uapi 5 适配：`KERNEL_SU_UAPI_VERSION` 2→5；`EVENT_SERVICES=4` 一次性语义（`POST_FS_DATA` 复位）；默认 `KSU_VERSION=32680`；重建 `kernelsu.ko` |
-| `23723a2` | host/app UID 传递：`root.sh` 按 mode 取 `dumpsys package` 的 `userId` 写文件、取不到即 die；m1s 跑链前同样写；同步 `MD5_PROBE` 与完成提示版本串（32680-5） |
+| `8add99f` | 探针加冕 UID 动态化：读 `/data/local/tmp/ksu-manager-uid`（十进制 app uid，`argv[4]` 回退），校验 10000–99999，缺失/非法打 `FATAL: manager uid missing` 拒跑；支持 `re-crown old=<旧> new=<新>` |
+| `1e0703d` | ko uapi 5 适配：`KERNEL_SU_UAPI_VERSION` 2→5；`EVENT_SERVICES=4` 一次性语义（`POST_FS_DATA` 复位）；默认 `KSU_VERSION=32680`；重建 `kernelsu.ko` |
+| `febf712` | host/app UID 传递：`root.sh` 按 mode 取 `dumpsys package` 的 `userId` 写文件、取不到即 die；m1s 跑链前同样写；同步 `MD5_PROBE` 与完成提示版本串（32680-5） |
 
 ### 10.2 新资产
 
@@ -364,12 +364,12 @@ spec §4.1 已按实际实现回填；关键事实：
 
 ### 10.4 ko 构建的 vermagic 修复
 
-ko 用厂商 clang-r383902 + 现有 4.14 out tree 重建后，vermagic 与目标内核串不一致；用 `fix_vermagic.py` 做**等长替换**修正，最终 `modinfo` 为 `vermagic: 4.14.186-perf-00243-g9a0d96109bda preempt mod_unload modversions aarch64`（见 `bb4d277` 提交说明）。
+ko 用厂商 clang-r383902 + 现有 4.14 out tree 重建后，vermagic 与目标内核串不一致；用 `fix_vermagic.py` 做**等长替换**修正，最终 `modinfo` 为 `vermagic: 4.14.186-perf-00243-g9a0d96109bda preempt mod_unload modversions aarch64`（见 `1e0703d` 提交说明）。
 
 ### 10.5 真机验收（2026-12-02，A–D 已过）
 
 - **boot 1**（首次修复后）：候选 `0x12370` 唯一，`crown target uid=10203 (source=file)` → `MANAGER CROWNED`；管理器「工作中 32680-5」；超级用户列表（GKD ROOT、UMOUNT 项）留存；模块安装成功；应用信息页正常。
-- **boot 2**：探针扫描出现两个 INVALID 候选（`0x12014 usage=1`、`0x12370 usage=2`），旧判据取第一个导致管理器「不支持」。已由 `ca47ac8` 修复（`usage>=2` + 多目标 abort）。
+- **boot 2**：探针扫描出现两个 INVALID 候选（`0x12014 usage=1`、`0x12370 usage=2`），旧判据取第一个导致管理器「不支持」。已由 `b0ca7c6` 修复（`usage>=2` + 多目标 abort）。
 - **boot 3**（修复后）：`0x11160/0x11180 value=32680 usage=0` 被排除，`0x12370 INVALID usage=2` 唯一命中；`MANAGER CROWNED`、`ARMED`、`ROUND OK`；管理器「工作中 32680-5」；超级用户列表与授权留存；应用信息页正常。
 - **零 panic**：boot 1/2/3 均无内核 panic；驻留探针进程 0% CPU（S 状态）。
 - **已知边界**：`service.sh` 在当前 late-load 流程中无 `ksud services` 调用者，`EVENT_SERVICES` 已实现但未被执行；模块安装/加载正常。
