@@ -4,15 +4,17 @@
  * 0x12014 (a usage=1 group_info lookalike) while the real ksu_manager_uid at
  * 0x12370 (usage=2) stayed INVALID. Build/run on the host:
  *
- *   cc -std=c11 -Wall -Wextra -O0 -I assets/probe \
- *      -o /tmp/t37_crown_select_test \
+ *   cc -std=c11 -Wall -Wextra -O0 -o /tmp/t37_crown_select_test \
  *      assets/probe/tests/t37_crown_select_test.c
  *   /tmp/t37_crown_select_test
+ *
+ * The include is relative ("../t37_crown_select.h"), so this also compiles
+ * with a bare `cc t37_crown_select_test.c` from the tests directory (no -I).
  */
 #include <stdint.h>
 #include <stdio.h>
 
-#include "t37_crown_select.h"
+#include "../t37_crown_select.h"
 
 static int g_fail;
 
