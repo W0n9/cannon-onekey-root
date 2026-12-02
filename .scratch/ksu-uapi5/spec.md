@@ -40,8 +40,9 @@
   - 两者都没有 → 打 `FATAL: manager uid missing` 并退出，不跑链。
 - 校验 UID 为合理 app uid（`10000..99999`），拒绝 `0xffffffff`（探针内命名常量 `KSU_INVALID_UID`，与 ko `manager.h` 同义）。
 - 扫描过滤：在模块映射内按 4 字节步长扫描，接受 `KSU_INVALID_UID`、`want` 以及**任意合理 app uid**（`t37_is_app_uid`）。原因：改冠时槽位里是**旧** manager uid，若按 `v != INVALID && v != want` 过滤会永远找不到该槽位。
-- 候选判别式：每个候选必须同时满足紧邻的 `root_groups.usage ∈ [1,4096]` 且 `ngroups == 0`；INVALID/`want` 候选优先作为写入槽位。
-- 多候选处理：若没有 INVALID/`want` 候选，旧 app-uid 候选恰好 **1 个**时才改冠；**多于 1 个**时打印全部候选偏移并 `ABORT (zero writes)`，绝不取第一个。
+- 候选判别式：每个候选必须同时满足紧邻的 `root_groups.usage ∈ [2,4096]` 且 `ngroups == 0`；INVALID/`want` 候选优先作为写入槽位。`usage` 下界从 1 收紧到 2：真 `root_groups` 在 boot 时 `usage=2`，而第二次 boot 实测 `0x12014` 是 `usage=1` 的另一个 `group_info`——旧规则把它当成首个候选并误写，真正的 `ksu_manager_uid`（`0x12370`，`usage=2`）仍为 INVALID，管理器因此显示「不支持」。
+- 多候选处理：收集**所有**通过判别式的 INVALID/`want` 候选偏移（最多记录 8 个、记录总数）。`n_target > 1` 时打印全部偏移并 `ABORT (zero writes)`，不写任何槽；`n_target == 1` 才写；`n_target == 0` 时才走旧 app-uid 的「唯一 1 个才改冠、多于 1 个打印全部偏移并 ABORT」逻辑。
+- 候选选择逻辑抽为纯函数 `assets/probe/t37_crown_select.h`，host 测试 `assets/probe/tests/t37_crown_select_test.c` 固定候选集覆盖：usage=1+usage=2 双 INVALID 选 usage=2、双 usage>=2 INVALID abort、INVALID+旧 uid 选 INVALID、双旧 uid abort、仅 usage=1 INVALID 不命中。
 - 写入目标：`want`；回读校验：`v32 == want`。
 - 页别名预值校验：模块映射读值 `cur` 与线性别名读值 `w_al` 必须相等（`w_al == cur`）；首次加冕两者均为 `KSU_INVALID_UID`，改冠时两者均为旧 uid。
 - 允许**改冠**：当 `cur` 是合理 app uid 且 `!= want` 时，打印 `re-crown old=%u new=%u` 后继续经上述页别名校验写入；`cur` 为其他非 INVALID 值仍按布局漂移中止。

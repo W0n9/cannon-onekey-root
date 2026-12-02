@@ -24,7 +24,7 @@ set -euo pipefail
 DST=/data/local/tmp
 
 # ---- 资产 md5 对拍表(与 docs/resukisu-bringup-notes.md §5 一致) ----
-MD5_PROBE=ca397b469ee7fb41da389bf82bb59f95     # t37_dryrun3(uapi5:加冕 UID 动态化,读 ksu-manager-uid)
+MD5_PROBE=a793187c8d2fae4e31c2f508b8e8d5d4     # t37_dryrun3(uapi5:加冕 UID 动态化+usage>=2 判据+多目标 abort)
 MD5_KO_KSU=e6d8c7b75b3eea87b91e04bc7439a1aa      # kernelsu 模:uapi5(v3.3.1 / KSU_VERSION 32680)
 MD5_KO_RESU=96aa20363a9b6e28bad30192f3a4be84     # resukisu 模:ReSukiSU cannon-port @ ee1cdc53
 

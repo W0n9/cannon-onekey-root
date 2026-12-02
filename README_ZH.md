@@ -23,7 +23,7 @@ Redmi Note 9 5G(cannon)专用免解 BL 一键 root:运行时内核漏洞链,不�
 
 | 文件 | md5 / 内容 |
 |---|---|
-| `assets/probe/bin/t37_dryrun3`(动态加冕,uapi 5) | `ca397b469ee7fb41da389bf82bb59f95` |
+| `assets/probe/bin/t37_dryrun3`(动态加冕,uapi 5) | `a793187c8d2fae4e31c2f508b8e8d5d4` |
 | `assets/ko/kernelsu.ko`(uapi 5,KSU_VERSION 32680) | `e6d8c7b75b3eea87b91e04bc7439a1aa` |
 | `assets/ko/ksu-hook-set` | 内容 `0x1F` |
 | `assets/ko/resukisu.ko`(ReSukiSU @ ee1cdc53) | `96aa20363a9b6e28bad30192f3a4be84` |

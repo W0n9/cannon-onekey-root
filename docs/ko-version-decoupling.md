@@ -345,7 +345,7 @@ done
 
 | 文件 | md5 | 大小 |
 |---|---|---|
-| `assets/probe/bin/t37_dryrun3` | `ca397b469ee7fb41da389bf82bb59f95` | 806856 B |
+| `assets/probe/bin/t37_dryrun3` | `a793187c8d2fae4e31c2f508b8e8d5d4` | 809096 B |
 | `assets/ko/kernelsu.ko` | `e6d8c7b75b3eea87b91e04bc7439a1aa` | 3697688 B |
 
 - ko 报 uapi 5、`KSU_VERSION=32680`；vermagic 保持 `4.14.186-perf-00243-g9a0d96109bda`。
@@ -356,9 +356,11 @@ done
 spec §4.1 已按实际实现回填；关键事实：
 
 1. **扫描过滤放宽**：接受任意合理 app uid（`t37_is_app_uid(v)`），优先 `KSU_INVALID_UID`/`want`，旧 app uid 候选单独计数。原因：改冠时槽位里是**旧** uid，按字面 `v != INVALID && v != want` 过滤会永远找不到该槽，无法执行 re-crown；`usage`/`ngroups` 判别式继续负责排除近似值。
-2. **多候选 abort**：没有 INVALID/`want` 候选时，旧 app-uid 候选恰好 **1 个**才改冠；**多于 1 个**时打印全部候选偏移并 `ABORT (zero writes)`，不再取第一个。
-3. **页别名预值校验为 `w_al == cur`**：首次加冕两通道均为 `KSU_INVALID_UID`，改冠时为旧 app uid；实现比较两通道与**当前值 `cur`** 相等，保持「写入前双通道一致」的原有安全语义。
-4. **命名常量**：探针以 `KSU_INVALID_UID`（`0xffffffffu`）表示未加冕，与 ko `manager.h` 同义；内部变量 `mu_old_uid` / `uid_res` 明确语义。
+2. **`usage` 判据收紧为 `>=2`**：真 `root_groups` 在 boot 时 `usage=2`；第二次 boot 实测 `0x12014` 是 `usage=1` 的另一个 `group_info`，旧规则 `usage>=1` 把它当成首个 INVALID 候选并写入 10203，而真正的槽（`0x12370`，`usage=2`）仍是 `KSU_INVALID_UID`，管理器继续「不支持」。现在 `usage < 2`、`usage > 4096`、`ngroups != 0`、`usage` 读取失败均跳过。
+3. **多目标 abort**：不再「取第一个」INVALID/`want` 候选。收集所有通过判据的 INVALID/`want` 偏移（最多 8 个、另记总数）；`n_target > 1` 时打印全部偏移并 `ABORT (zero writes)`，不写任何槽；`n_target == 1` 才写。`n_target == 0` 时才走旧 app-uid 路径：恰好 **1 个**才改冠，多于 1 个打印全部偏移并 `ABORT (zero writes)`。
+4. **纯函数 + host 测试**：候选判据/选择抽为 `assets/probe/t37_crown_select.h`（不依赖设备 syscall），`assets/probe/tests/t37_crown_select_test.c` 用固定候选集覆盖五条回归断言（含双 INVALID usage=1+2 选 usage=2、双 usage>=2 INVALID abort）。
+5. **页别名预值校验为 `w_al == cur`**：首次加冕两通道均为 `KSU_INVALID_UID`，改冠时为旧 app uid；实现比较两通道与**当前值 `cur`** 相等，保持「写入前双通道一致」的原有安全语义。
+6. **命名常量**：探针以 `KSU_INVALID_UID`（`0xffffffffu`）表示未加冕，与 ko `manager.h` 同义；内部变量 `mu_old_uid` / `uid_res` 明确语义。
 
 ### 10.4 ko 构建的 vermagic 修复
 
