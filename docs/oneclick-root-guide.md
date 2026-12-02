@@ -1,7 +1,7 @@
 # cannon 一键 root 日常手册
 
 - 设备：Redmi Note 9 5G(cannon),MIUI V14.0.6.0.SJECNXM,内核 `4.14.186-perf-00243-g9a0d96109bda`
-- 版本:v1.1(2026-09-30)——配套日常态:**t37_dryrun3(eeadf63a)+ kernelsu.ko=8dd5a9ad + ksu-hook-set=0x1F**;★uptime 门禁取消(用户拍板:boot36 102s 样本 + 多次 m1s 开机即 root 全绿;39 票 4 连 panic 系 buggy-era ko,F1+blob 修复后零复发)★
+- 版本:v1.2(2026-12-02)——配套日常态:**t37_dryrun3(aca408ef)+ kernelsu.ko=e6d8c7b7(uapi 5,KSU_VERSION 32680)+ ksu-hook-set=0x1F**;加冕 UID 动态化(手工跑链前写 `/data/local/tmp/ksu-manager-uid`,root.sh / m1s 自动写);★uptime 门禁取消(用户拍板:boot36 102s 样本 + 多次 m1s 开机即 root 全绿;39 票 4 连 panic 系 buggy-era ko,F1+blob 修复后零复发)★
 - 原理一句话：运行时漏洞链(免解 BL、零分区写入)拿到内核读写 → 加载 KernelSU ko 并接管 syscall 表 → 管理器加冕。**root 不随重启保留,每次开机后重跑一次。**
 
 ---
@@ -12,12 +12,16 @@
 # 1. 停管理器(开着跑探针是历史事故源)——开机即可,无需等 uptime
 adb shell 'am force-stop me.weishu.kernelsu; am force-stop com.miui.securitycenter'
 
-# 2. 一键
+# 2. 写管理器 UID(手工跑链必做;./scripts/root.sh 会自动写)
+adb shell "dumpsys package me.weishu.kernelsu | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 > /data/local/tmp/ksu-manager-uid"
+# resukisu 模把包名换成 com.resukisu.resukisu
+
+# 3. 一键
 adb shell "cd /data/local/tmp && ./t37_dryrun3 physrw 1"
 
-# 3. 验收(约 10 秒跑完)
+# 4. 验收(约 10 秒跑完)
 adb shell "tail -5 /data/local/tmp/t37-last.log"
-# 看到 ROUND OK 即成;开管理器应显示「工作中 v3.3.0 (32601-2)」
+# 看到 ROUND OK 即成;开管理器应显示「工作中 v3.3.1 (32680-5)」
 ```
 
 ---
@@ -50,9 +54,12 @@ adb shell 'am force-stop me.weishu.kernelsu; am force-stop com.miui.securitycent
 ### 1.4 一键执行
 
 ```bash
+# 手工跑链前先写当前管理器的 app uid(root.sh 会自动做)
+adb shell "dumpsys package me.weishu.kernelsu | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 > /data/local/tmp/ksu-manager-uid"
 adb shell "cd /data/local/tmp && ./t37_dryrun3 physrw 1"
 ```
 
+- 探针要求 `/data/local/tmp/ksu-manager-uid` 存在且为合理 app uid(10000–99999);缺失或非法会打 `FATAL: manager uid missing` 并拒跑,不跑链。`root.sh` 与 m1s 会按所选模自动取 UID 写文件;手工调用探针时必须自己写,且该文件不随重启自动刷新。
 - 全自动:uname 硬门(内核版本不符直接拒跑)→ slide 自采(median 投票+双采同值门,采不一致会拒跑,重跑即可)→ root 链 → ashmem 真表回写(blob 修复)→ finit 载 ko → 48/48 NOP → ARM → 加冕管理器 → 自清场退出。
 - 全程约 10 秒;终端无输出属正常(日志在设备 `/data/local/tmp/t37-last.log`)。
 
@@ -64,7 +71,7 @@ adb shell "grep -E 'UID 0|LIVE AGAIN|ARMED|CROWNED|ROUND OK|FAIL' /data/local/tm
 
 全链绿标记应齐:`ASHMEM LIVE AGAIN` / `UID 0 ACHIEVED` / `ARMED` / `MANAGER CROWNED` / `ROUND OK`。
 
-然后开 KernelSU 管理器:主页卡应显示 **「工作中」+「v3.3.0 (32601-2)」**。dmesg 应有 `hooked nr` 五行(execve/execveat/faccessat/newfstatat/prctl 全装)+ ARM 段 nr 142/147。
+然后开 KernelSU 管理器:主页卡应显示 **「工作中」+「v3.3.1 (32680-5)」**。若显示「不支持」,先查 `/data/local/tmp/ksu-manager-uid` 是否等于管理器当前 app uid(重装/换管理器后 UID 会变),改对后重跑链。dmesg 应有 `hooked nr` 五行(execve/execveat/faccessat/newfstatat/prctl 全装)+ ARM 段 nr 142/147。
 
 ### 1.6 成功后可以
 
@@ -80,7 +87,7 @@ adb shell "grep -E 'UID 0|LIVE AGAIN|ARMED|CROWNED|ROUND OK|FAIL' /data/local/tm
 |---|---|
 | `adb devices` 空 | usbip 掉线:`sudo usbip attach -r 100.96.123.50 -b 1-1`;再不行 `adb kill-server && adb start-server` |
 | 探针拒跑/双采不同值 | 系统忙或采样抖动,直接重跑(拒跑是保护,不是故障) |
-| 跑完管理器「获取 Root 失败!」 | ko/掩码不对:`md5sum` 对表(见 §3)——须 kernelsu.ko=8dd5a9ad 且 ksu-hook-set=0x1F(只 hook prctl 的旧实验态 0x10 没 su) |
+| 跑完管理器「获取 Root 失败!」/「不支持」 | ko/掩码/UID 不对:`md5sum` 对表(见 §3)——须 kernelsu.ko=e6d8c7b7、ksu-hook-set=0x1F,且 `/data/local/tmp/ksu-manager-uid` 等于当前管理器 app uid(重装后 UID 会变,重写后重跑;root.sh 会自动写) |
 | 设备突然自己重启 | 先别动,连上后 `getprop ro.boot.bootreason`:`kernel_panic`=内核炸(读 t37-last.log 的 pstore-tail 段,现场会自动归档);`rescueparty`=用户态连环崩(blob 修复后不应再出现,若出现=资产回潮,查探针 md5) |
 | 跑完后又 panic | 罕见(r143 起三跑三绿)。等自动重启,uptime≥4200s 再单次重试;仍炸先读现场别再试 |
 | 应用信息页崩/装 app 连环崩重启 | **你跑了 t37_dryrun2 或资产回潮**——t37_dryrun2 无 blob 修复。改跑 t37_dryrun3,md5 对表 |
@@ -91,13 +98,14 @@ adb shell "grep -E 'UID 0|LIVE AGAIN|ARMED|CROWNED|ROUND OK|FAIL' /data/local/tm
 
 | 文件 | md5(前 8 位) | 说明 |
 |---|---|---|
-| `t37_dryrun3` | `eeadf63a` | **日常一键二进制**(修正 true-restore 版) |
-| `kernelsu.ko` | `3f6ab77e` | **v3(2026-09-30 起)= v2 + save 路径 cred 修复**(inline save 原以 manager uid 跑,/data/adb 0700 必拒 → 授权从不落盘;现 override 到 kernel-root cred,授权跨 boot 留存) |
+| `t37_dryrun3` | `aca408ef` | **日常一键二进制**(动态加冕版:读 `ksu-manager-uid`,支持管理器换 UID 后改冠) |
+| `kernelsu.ko` | `e6d8c7b7` | **uapi 5(2026-12-02 起,KSU_VERSION 32680)= v3 + uapi 常量 5 / `EVENT_SERVICES` 一次性语义**;vermagic 仍 `4.14.186-perf-00243-g9a0d96109bda` |
+| `ksu-manager-uid` | 内容=十进制 app uid | **加冕目标;跑链前必须存在**(root.sh / m1s 自动写;手工跑链见 §0/§5)。缺失或非 10000–99999 探针拒跑 |
 | `ksu-hook-set` | 内容=`0x1F` | hook 掩码(0x1F=全 5 项;勿删勿改) |
 | `hello.ko` | `f1e1233d` | 探针自检件 |
 | `t37_dryrun3.d236c6a9.bak` | — | 旧探针备份(勿删) |
 | `kernelsu.ko.8dd5a9ad.bak` | `8dd5a9ad` | v1 ko 备份(无 allowlist 持久化;回滚用) |
-| `kernelsu.ko.51103394.bak` | `51103394` | v2 ko 备份(init-load 有、save 仍坏;已被 v3 取代) |
+| `kernelsu.ko.51103394.bak` | `51103394` | v2 ko 备份(init-load 有、save 仍坏;回滚用) |
 | `kernelsu.ko.f96aa996.bak` | `f96aa996` | 旧 ko 正本备份(无掩码无 F1,已退役) |
 
 **警示:`t37_dryrun2` 是 r110 冻结件,没有 blob 修复——跑了 root 照常成,但应用信息页崩/装 app 重启会回潮。日常别用它。**
@@ -107,9 +115,11 @@ host 侧源码/备份:`/home/w0n9/kernel-src/ksu095-cfi/`(ko 源码,bak/ 下有 
 资产重建(`/data/local/tmp` 被清时):
 
 ```bash
-adb push /home/w0n9/workspaces/ghostlock-app/.scratch/cannon-root/prototype/t37-dryrun/t37_dryrun3 /data/local/tmp/
-adb push /home/w0n9/kernel-src/ksu095-cfi/kernelsu.ko /data/local/tmp/
+adb push assets/probe/bin/t37_dryrun3 /data/local/tmp/
+adb push assets/ko/kernelsu.ko /data/local/tmp/
 adb shell 'chmod 755 /data/local/tmp/t37_dryrun3; printf 0x1F > /data/local/tmp/ksu-hook-set; sync'
+# 加冕 UID:手工写(或直接跑 ./scripts/root.sh,它会自动写)
+adb shell "dumpsys package me.weishu.kernelsu | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 > /data/local/tmp/ksu-manager-uid"
 # hello.ko(探针自检小模块)host 无副本,靠设备自带 hello.ko.bak 恢复;双失再议
 ```
 
@@ -121,6 +131,7 @@ adb shell 'chmod 755 /data/local/tmp/t37_dryrun3; printf 0x1F > /data/local/tmp/
 4. **别删/改 `ksu-hook-set`**(删掉=8dd5a9ad 默认全装,行为等价;但留着 0x1F 是自证文件)。
 5. 模块未载时别开管理器闲逛(历史 rescueparty 诱因;r145 后未再验证该路径,保持纪律)。
 6. root 不落盘:**每次重启都要重跑**;OTA/换内核后 uname 门会拒跑(安全特性)。
+7. **手工跑链前必须写 `/data/local/tmp/ksu-manager-uid`**(root.sh / m1s 自动写);缺失=探针拒跑,值过期=管理器「不支持」。该文件不随重启自动刷新。
 
 ## 5. 脱离电脑:手机上本地一键(无线调试自连)
 
@@ -136,6 +147,8 @@ adb shell 'chmod 755 /data/local/tmp/t37_dryrun3; printf 0x1F > /data/local/tmp/
 2. LADB 里执行(开机即可,无需等 uptime):
    ```sh
    am force-stop me.weishu.kernelsu; am force-stop com.miui.securitycenter
+   # 手工跑链必写加冕 UID;resukisu 模换成 com.resukisu.resukisu
+   dumpsys package me.weishu.kernelsu | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 > /data/local/tmp/ksu-manager-uid
    cd /data/local/tmp && ./t37_dryrun3 physrw 1
    tail -5 /data/local/tmp/t37-last.log   # 见 ROUND OK 即成
    ```

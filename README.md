@@ -14,24 +14,26 @@ One-click root for the **Redmi Note 9 5G (cannon)** via a runtime kernel exploit
 
 Manager selection (kernelsu / resukisu) and the support matrix: [docs/resukisu-bringup-notes.md](docs/resukisu-bringup-notes.md).
 
-Success marks in the device log `/data/local/tmp/t37-last.log`: `ASHMEM LIVE AGAIN` / `UID 0 ACHIEVED` / `ARMED` / `MANAGER CROWNED` / `ROUND OK`. The KernelSU manager app should then report **working (v3.3.0, 32601-2)**.
+Success marks in the device log `/data/local/tmp/t37-last.log`: `ASHMEM LIVE AGAIN` / `UID 0 ACHIEVED` / `ARMED` / `MANAGER CROWNED` / `ROUND OK`. The KernelSU manager app should then report **working (v3.3.1, 32680-5)**. `root.sh` resolves the installed manager's app uid and writes `/data/local/tmp/ksu-manager-uid` before the probe; a manual probe run must write that file itself, otherwise the probe refuses to run.
 
 ## Quick start (form B, standalone app, no PC)
 
-Install the m1s release APK (checksum table below) → launch Shizuku via the in-app guide (wireless-debugging deep link + pairing steps) → pick the mode (**KernelSU** mainline / **ReSukiSU**) → tap **one-click ROOT**. The assets (probe / both ko variants / hook mask) are **embedded in the APK**: before every run the app verifies the md5 of the copies in `/data/local/tmp`, and re-extracts them from the APK over the Shizuku shell domain on mismatch (self-healing) — **no adb pre-provisioning needed**. The selected mode is copied onto the active slot (`kernelsu.ko`) exactly like `root.sh` does; switching modes takes effect on the first run after a reboot (finit EEXIST). The old m1s (v4, debug-signed) differs from the new release signature: first install requires uninstall + reinstall + re-granting Shizuku (paid once).
+Install the m1s release APK (checksum table below) → launch Shizuku via the in-app guide (wireless-debugging deep link + pairing steps) → pick the mode (**KernelSU** mainline / **ReSukiSU**) → tap **one-click ROOT**. The assets (probe / both ko variants / hook mask) are **embedded in the APK**: before every run the app writes the selected manager's app uid to `/data/local/tmp/ksu-manager-uid`, verifies the md5 of the copies in `/data/local/tmp`, and re-extracts them from the APK over the Shizuku shell domain on mismatch (self-healing) — **no adb pre-provisioning needed**. The selected mode is copied onto the active slot (`kernelsu.ko`) exactly like `root.sh` does; switching modes takes effect on the first run after a reboot (finit EEXIST). The old m1s (v4, debug-signed) differs from the new release signature: first install requires uninstall + reinstall + re-granting Shizuku (paid once).
 
 ## Asset checksums
 
 | File | md5 / content |
 |---|---|
-| `assets/probe/bin/t37_dryrun3` | `a7e54ec1a1a6497c2d5dbcb54b2f4365` |
-| `assets/ko/kernelsu.ko` (v3) | `3f6ab77ed7cae2aecb742492e142edef` |
+| `assets/probe/bin/t37_dryrun3` (dynamic crown, uapi 5) | `aca408ef07936daf5edcf7ce1ba94b2d` |
+| `assets/ko/kernelsu.ko` (uapi 5, KSU_VERSION 32680) | `e6d8c7b75b3eea87b91e04bc7439a1aa` |
 | `assets/ko/ksu-hook-set` | content `0x1F` |
 | `assets/ko/resukisu.ko`(ReSukiSU @ ee1cdc53) | `96aa20363a9b6e28bad30192f3a4be84` |
 | `assets/manager-apk/ReSukiSU_v4.2.0-rc3_35171-arm64-v8a-release.apk` | `bc324b81f47f9087317582657e4e922f` |
 | `assets/manager-apk/KernelSU_v3.3.0_32601-release.apk` | `b1b4b931209c2b1215914f85d9741aba` |
 | `hello.ko` (probe self-test module; no host copy, device-side conditional check) | `f1e1233d` (first 8 hex) |
-| m1s release APK v6.0 (form B, dual-mode, `com.ghostlock.m1s`) | `114289c8110b926b7c05f40c2dcec19d` |
+| m1s release APK (form B, dual-mode, `com.ghostlock.m1s`) | pending rebuild / to be updated at release (source is v7.0; do not use a stale hash) |
+
+> The bundled manager APK under `assets/manager-apk/` is still v3.3.0 (uapi 2). The uapi 5 target is upstream KernelSU **v3.3.1 (32680-5)**, installed separately; pairing the uapi 5 ko with the old manager shows a uapi mismatch.
 
 ## Safety rules (must read)
 
@@ -45,7 +47,7 @@ Install the m1s release APK (checksum table below) → launch Shizuku via the in
 
 ```
 assets/probe/        exploit probe sources + daily binary t37_dryrun3
-assets/ko/           kernelsu.ko v3 + module sources (4.14 non-GKI variant) + hook mask
+assets/ko/           kernelsu.ko (uapi 5) + module sources (4.14 non-GKI variant) + hook mask
 assets/manager-apk/  KernelSU manager v3.3.0 (upstream release)
 assets/m0a/          M0a capability probe (optional diagnostic tool)
 app/m1s/             form-B shell app (Gradle project; embedded self-healing assets; Shizuku)

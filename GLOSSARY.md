@@ -10,3 +10,5 @@
 - **软绑定** — ko 与管理器之间的绑定（uapi 版本、最低内核版本常量）。可通过移植/固定配对来解耦。
 - **BakaSU** — 由 ReSukiSU 改名而来的 KernelSU 下游；包名仍沿用 `com.resukisu.resukisu`。
 - **探针** — 本项目的运行时漏洞链二进制，负责取得内核读写、载入 ko、de-CFI 与加冕管理器。
+- **加冕** — 探针把管理器的 app uid 写入已载入 ko 的 `ksu_manager_uid`，使管理器经 `GET_INFO` 获得 manager 标志、进入全功能状态。
+- **加冕 UID** — 当前所选管理器的十进制 app uid，由 host 经 `/data/local/tmp/ksu-manager-uid` 传给探针（`root.sh` / m1s 自动写；手工跑链须自写）。管理器重装导致 uid 变化时，重写该文件并重跑链即可改冠（re-crown），无需重编探针。
