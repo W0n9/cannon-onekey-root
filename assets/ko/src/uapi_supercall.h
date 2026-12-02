@@ -22,8 +22,10 @@
 #include <linux/stddef.h>
 #include <linux/types.h>
 
-/* 2: allowlist v4 root profile flags */
-#define KERNEL_SU_UAPI_VERSION 2
+/* 5: tiann/KernelSU v3.3.1. Since uapi 2 only EVENT_SERVICES semantics
+ * changed (REPORT_EVENT first call returns 1, repeats 0; POST_FS_DATA
+ * resets); no ioctl number or struct layout changed. */
+#define KERNEL_SU_UAPI_VERSION 5
 
 /* Magic numbers for the fd-install hook (reboot(2) entry point).
  * NOTE: KSU_INSTALL_MAGIC1 == KERNEL_SU_OPTION == 0xDEADBEEF, but they live

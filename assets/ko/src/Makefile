@@ -25,10 +25,11 @@ ccflags-y += -I$(objtree)/security/selinux -include $(srctree)/include/uapi/asm-
 
 obj-m += kernelsu.o
 
-# tiann/KernelSU v0.9.5: rev-list --count = 1672 (GitHub API, 2026-09-07)
-# KSU_VERSION = 10000 + 1672 + 200 = 11872
+# tiann/KernelSU v3.3.1 manager versionCode (uapi 5). The manager only gates
+# on uapi equality, but matching its versionCode avoids a version banner.
+# Overridable on the make command line.
 ifndef KSU_VERSION
-KSU_VERSION := 11872
+KSU_VERSION := 32680
 endif
 ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
 ccflags-y += -DKSU_SYSCALL_HOOK=1

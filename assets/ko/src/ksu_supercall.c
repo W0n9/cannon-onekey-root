@@ -2,20 +2,16 @@
 /*
  * KernelSU v3.x supercall backend for the cannon 4.14 sys_call_table build.
  *
- * Scope: exactly the commands the v3.3.0 manager needs to stop showing the
- * three remaining red cards —
- *   KSU_IOCTL_GET_INFO / _LEGACY : report uapi_version=2  -> kills the
- *                                  "uapi mismatch" and "version too low"
- *                                  cards (the latter is derived from
- *                                  requireNewKernel() which ORs in
- *                                  checkUAPIMismatch()).
- *   KSU_IOCTL_GRANT_ROOT         : the *only* ioctl on ksud's `debug su`
- *                                  path -> kills "grant root failed".
- * The remaining 21 upstream commands (allowlist read/write, sepolicy,
- * features, wrapper fd, ...) are deliberately not implemented: they drag in
- * SELinux privates, tracepoints and kprobes that do not exist here. The
- * dispatcher answers -ENOTTY for them, which is the same thing the manager
- * sees from a driver that predates them.
+ * Scope: the KernelSU v3.x supercall UAPI surface this 4.14 table-hook
+ * backend implements — GET_INFO / _LEGACY (reports uapi_version),
+ * GRANT_ROOT, REPORT_EVENT (including the uapi 5 EVENT_SERVICES one-shot),
+ * CHECK_SAFEMODE, the deprecated and new allow/deny list reads,
+ * UID_GRANTED_ROOT / UID_SHOULD_UMOUNT, GET_MANAGER_APPID,
+ * GET/SET_APP_PROFILE and GET/SET_FEATURE. Commands that would drag in
+ * machinery absent here (SET_SEPOLICY, GET_WRAPPER_FD,
+ * DISABLE_ESCAPE_TO_ROOT) are deliberately not implemented: the dispatcher
+ * answers -ENOTTY for them, which is the same thing the manager sees from a
+ * driver that predates them.
  *
  * fd channel design (the load-bearing part):
  *   The manager never asks for an fd — ksu.cc only scans /proc/self/fd for a
@@ -208,10 +204,14 @@ static int do_check_safemode(void __user *arg)
 }
 
 /*
- * ksud reports boot-stage events through this on normal boots. This port is
- * a late-loaded LKM with no module mount machinery, so the events carry no
- * work here — ack them so callers don't treat the driver as broken.
+ * ksud reports boot-stage events through this on normal boots. uapi 5 gave
+ * EVENT_SERVICES a one-shot contract: return 1 the first time so ksud runs
+ * service.sh, 0 on duplicates so it skips. EVENT_POST_FS_DATA resets that
+ * latch, since a soft reboot on this backend does not unload the LKM.
+ * All other events carry no work here; acknowledge them with 0.
  */
+static bool services_started;
+
 static int do_report_event(void __user *arg)
 {
 	struct ksu_report_event_cmd cmd;
@@ -219,9 +219,24 @@ static int do_report_event(void __user *arg)
 	if (copy_from_user(&cmd, arg, sizeof(cmd)))
 		return -EFAULT;
 
-	pr_info("ksu: supercall report_event %u (late-load, ignored)\n",
-		cmd.event);
-	return 0;
+	switch (cmd.event) {
+	case EVENT_POST_FS_DATA:
+		services_started = false;
+		pr_info("ksu: supercall report_event POST_FS_DATA (services reset)\n");
+		return 0;
+	case EVENT_SERVICES:
+		if (services_started) {
+			pr_info("ksu: supercall report_event SERVICES (already started)\n");
+			return 0;
+		}
+		services_started = true;
+		pr_info("ksu: supercall report_event SERVICES (start)\n");
+		return 1;
+	default:
+		pr_info("ksu: supercall report_event %u (ignored)\n",
+			cmd.event);
+		return 0;
+	}
 }
 
 /* deprecated inline-array ABI (wire size 520, count at offset 512). */
