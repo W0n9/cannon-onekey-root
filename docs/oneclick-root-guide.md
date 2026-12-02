@@ -1,7 +1,7 @@
 # cannon 一键 root 日常手册
 
 - 设备：Redmi Note 9 5G(cannon),MIUI V14.0.6.0.SJECNXM,内核 `4.14.186-perf-00243-g9a0d96109bda`
-- 版本:v1.2(2026-12-02)——配套日常态:**t37_dryrun3(aca408ef)+ kernelsu.ko=e6d8c7b7(uapi 5,KSU_VERSION 32680)+ ksu-hook-set=0x1F**;加冕 UID 动态化(手工跑链前写 `/data/local/tmp/ksu-manager-uid`,root.sh / m1s 自动写);★uptime 门禁取消(用户拍板:boot36 102s 样本 + 多次 m1s 开机即 root 全绿;39 票 4 连 panic 系 buggy-era ko,F1+blob 修复后零复发)★
+- 版本:v1.2(2026-12-02)——配套日常态:**t37_dryrun3(a793187c)+ kernelsu.ko=e6d8c7b7(uapi 5,KSU_VERSION 32680)+ ksu-hook-set=0x1F**;加冕 UID 动态化(手工跑链前写 `/data/local/tmp/ksu-manager-uid`,root.sh / m1s 自动写);★uptime 门禁取消(用户拍板:boot36 102s 样本 + 多次 m1s 开机即 root 全绿;39 票 4 连 panic 系 buggy-era ko,F1+blob 修复后零复发)★
 - 原理一句话：运行时漏洞链(免解 BL、零分区写入)拿到内核读写 → 加载 KernelSU ko 并接管 syscall 表 → 管理器加冕。**root 不随重启保留,每次开机后重跑一次。**
 
 ---
@@ -98,7 +98,7 @@ adb shell "grep -E 'UID 0|LIVE AGAIN|ARMED|CROWNED|ROUND OK|FAIL' /data/local/tm
 
 | 文件 | md5(前 8 位) | 说明 |
 |---|---|---|
-| `t37_dryrun3` | `aca408ef` | **日常一键二进制**(动态加冕版:读 `ksu-manager-uid`,支持管理器换 UID 后改冠) |
+| `t37_dryrun3` | `a793187c` | **日常一键二进制**(动态加冕版:读 `ksu-manager-uid`,支持管理器换 UID 后改冠) |
 | `kernelsu.ko` | `e6d8c7b7` | **uapi 5(2026-12-02 起,KSU_VERSION 32680)= v3 + uapi 常量 5 / `EVENT_SERVICES` 一次性语义**;vermagic 仍 `4.14.186-perf-00243-g9a0d96109bda` |
 | `ksu-manager-uid` | 内容=十进制 app uid | **加冕目标;跑链前必须存在**(root.sh / m1s 自动写;手工跑链见 §0/§5)。缺失或非 10000–99999 探针拒跑 |
 | `ksu-hook-set` | 内容=`0x1F` | hook 掩码(0x1F=全 5 项;勿删勿改) |

@@ -1,6 +1,6 @@
 # m1s(Shizuku 壳一键 root)验证 runbook —— 每次重启后
 
-- 版本:v5.0(2026-12-02):**m1s 源码 v7.0(uapi 5 动态加冕)——跑链前按所选模写 `/data/local/tmp/ksu-manager-uid`**,探针不再硬编码管理器 UID;配套资产 t37_dryrun3=`aca408ef`、kernelsu.ko=`e6d8c7b7`(uapi 5 / KSU_VERSION 32680);release APK 待重建,md5 以发布产物实算为准(勿用旧 v6 值)。历史:v4.0(2026-09-30)起资产内嵌自愈、Shizuku 授权引导内化。
+- 版本:v5.0(2026-12-02):**m1s 源码 v7.0(uapi 5 动态加冕)——跑链前按所选模写 `/data/local/tmp/ksu-manager-uid`**,探针不再硬编码管理器 UID;配套资产 t37_dryrun3=`a793187c`、kernelsu.ko=`e6d8c7b7`(uapi 5 / KSU_VERSION 32680);release APK 待重建,md5 以发布产物实算为准(勿用旧 v6 值)。历史:v4.0(2026-09-30)起资产内嵌自愈、Shizuku 授权引导内化。
 - 前置资产:**仅 APK 本身**(内嵌自愈)。Shizuku 13.6.0 需已装并随每次重启启动
 - 真机状态:uapi 5 全链 A–D 门与两模回归**待 05 票**验收;本 runbook 的预期版本为管理器 v3.3.1(32680-5)。
 
