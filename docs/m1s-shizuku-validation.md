@@ -1,8 +1,8 @@
 # m1s(Shizuku 壳一键 root)验证 runbook —— 每次重启后
 
-- 版本:v5.0(2026-12-02):**m1s 源码 v7.0(uapi 5 动态加冕)——跑链前按所选模写 `/data/local/tmp/ksu-manager-uid`**,探针不再硬编码管理器 UID;配套资产 t37_dryrun3=`a793187c`、kernelsu.ko=`e6d8c7b7`(uapi 5 / KSU_VERSION 32680);release APK 待重建,md5 以发布产物实算为准(勿用旧 v6 值)。历史:v4.0(2026-09-30)起资产内嵌自愈、Shizuku 授权引导内化。
+- 版本:v5.1(2026-12-02):**m1s 源码 v7.1(uapi 5 动态加冕)——跑链前按所选模写 `/data/local/tmp/ksu-manager-uid`**,探针不再硬编码管理器 UID;配套资产 t37_dryrun3=`a793187c`、kernelsu.ko=`e6d8c7b7`(uapi 5 / KSU_VERSION 32680);release APK 由 CI 构建发布,md5 以发布产物实算为准。历史:v5.0 起源码 v7.0;v4.0(2026-09-30)起资产内嵌自愈、Shizuku 授权引导内化。
 - 前置资产:**仅 APK 本身**(内嵌自愈)。Shizuku 13.6.0 需已装并随每次重启启动
-- 真机状态:uapi 5 全链 A–D 门与两模回归**待 05 票**验收;本 runbook 的预期版本为管理器 v3.3.1(32680-5)。
+- 真机状态:uapi 5 全链 A–D 门与两模回归已由 05 票验收通过;本 runbook 的预期版本为管理器 v3.3.1(32680-5)。
 
 ---
 
@@ -13,7 +13,7 @@
 ## 1. 首装(一次)
 
 1. **卸载旧 m1s(v4)**:旧版 debug 签名与 release 不同,无法覆盖(v5 起固定 release 签名,今后升级可覆盖)。
-2. **安装 m1s release APK(源码 v7.0;构建产物 md5 见 README 资产表,发布前为「待重建」)**(`adb install` 或设备上直接装)。
+2. **安装 m1s release APK(源码 v7.1;构建产物 md5 见 README 资产表)**(`adb install` 或设备上直接装)。
 3. 打开 m1s → 首次 Shizuku 授权(下面 §2 步骤走一遍)。
 
 ## 2. 每次重启后(约 2 分钟)
