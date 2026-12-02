@@ -374,4 +374,4 @@ ko 用厂商 clang-r383902 + 现有 4.14 out tree 重建后，vermagic 与目标
 - **零 panic**：boot 1/2/3 均无内核 panic；驻留探针进程 0% CPU（S 状态）。
 - **已知边界**：`service.sh` 在当前 late-load 流程中无 `ksud services` 调用者，`EVENT_SERVICES` 已实现但未被执行；模块安装/加载正常。
 - **BakaSU/reSukiSU 回归（2026-12-02）**：`root.sh resukisu` 写入 uid 10208；第二模 `.data` 仅 1 个 INVALID 候选（`off 0x1e9b0 usage=63`），`MANAGER CROWNED`、`ROUND OK`；ReSukiSU 管理器「工作中 / Built-in / 越狱模式」，驱动 `35186/4`。随后切回 kernelsu，`0x12370 usage=2` 唯一命中，管理器恢复「工作中 32680-5」。
-- **发布侧（2026-12-02）**：m1s v7.1 已由 CI 发布（`m1s-v7.1.apk`，md5 `0e0802cb5ea4c0e71c2d0a035c58d079`，3,869,709 B）；`assets/manager-apk/` 已补 KernelSU v3.3.1 APK（`c8d438ea5948522bfb5911da6ff3d91e`）。B 形态真机复验待设备连回（06 票）。
+- **发布侧（2026-12-02）**：m1s v7.1 已由 CI 发布（`m1s-v7.1.apk`，md5 `0e0802cb5ea4c0e71c2d0a035c58d079`，3,869,709 B）；`assets/manager-apk/` 已补 KernelSU v3.3.1 APK（`c8d438ea5948522bfb5911da6ff3d91e`）。B 形态真机复验由用户人工验证通过（06 票 resolved）。

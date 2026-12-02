@@ -1,6 +1,6 @@
 # 06 — 发布侧：m1s APK 重建与 v3.3.1 管理器资产
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 05 (resolved)
 Spec: `.scratch/ksu-uapi5/spec.md` §4.3/§6.8
 
@@ -25,7 +25,8 @@ A–D 门与双模回归已过（05 resolved）。以下两项属发布侧，不
 - **`m1s-v7.1.apk`**：md5 `0e0802cb5ea4c0e71c2d0a035c58d079`，3,869,709 B；aapt2 实测 `com.ghostlock.m1s` / versionCode 8 / versionName 7.1；release 签名 `CN=cannon-onekey`。
 - APK 内嵌资产实测：`t37_dryrun3` = `a793187c8d2fae4e31c2f508b8e8d5d4`、`kernelsu.ko` = `e6d8c7b75b3eea87b91e04bc7439a1aa`、`resukisu.ko` = `96aa20363a9b6e28bad30192f3a4be84`。
 - `assets/manager-apk/KernelSU_v3.3.1_32680-release.apk` 已收录（md5 `c8d438ea5948522bfb5911da6ff3d91e`，versionCode 32680 / versionName v3.3.1），保留 v3.3.0 作 uapi 2 回滚件；README 两份与 B 形态 runbook 已回填。
-- **剩余**：B 形态真机复验（当前 `adb devices` 无设备连回）。装 `m1s-v7.1.apk` → Shizuku → 一键 ROOT → 管理器「工作中 32680-5」；确认 APK 内嵌探针 md5 如上。
+- **B 形态首跑（2026-12-02）**：重启后由 m1s v7.1 一键 ROOT，**用户人工验证通过**（管理器「工作中 32680-5」）。设备随后从 Tailscale 离线，本次未抓取 adb 日志/截图，验证结论以用户确认为准。
+- 安装侧记录：`adb install -r m1s-v7.1.apk` 成功；本 boot 已载入 ko 时再次一键 ROOT 会按设计 `REFUSE`（rc=5），保护逻辑正常。
 
 ## 完成
 
