@@ -81,6 +81,7 @@
 #include <linux/perf_event.h>
 
 #include "gl36_pseudo_page.h"      /* 36: all constants + sockaddr encoder */
+#include "t37_crown_select.h"      /* pure P4.5 crown-slot policy (host-tested) */
 
 /* ---- logging ---- */
 /* 38-r35: the device /data is F2FS with fsync_mode=nobarrier+checkpoint_merge
@@ -114,15 +115,9 @@ static int g_adbd_fd = 2;
  * fallback. Both are validated against the Android app-uid range so a
  * corrupt/stale value can never be written into ksu_manager_uid. */
 #define KSU_MANAGER_UID_FILE "/data/local/tmp/ksu-manager-uid"
-#define KSU_MANAGER_UID_MIN 10000u
-#define KSU_MANAGER_UID_MAX 99999u
-/* Same sentinel as the ko's manager.h: u32 ksu_manager_uid when unset. */
-#define KSU_INVALID_UID 0xffffffffu
-
-static int t37_is_app_uid(uint32_t v)
-{
-	return v >= KSU_MANAGER_UID_MIN && v <= KSU_MANAGER_UID_MAX;
-}
+/* KSU_INVALID_UID / KSU_MANAGER_UID_MIN / KSU_MANAGER_UID_MAX and
+ * t37_is_app_uid() live in t37_crown_select.h so the host test can use
+ * exactly the same constants and policy. */
 
 /* Strict decimal parser: optional surrounding whitespace, ASCII digits
  * only, value in 10000..99999. Returns 0 on success, -1 otherwise. */
@@ -2242,11 +2237,10 @@ static void t37_physrw_round(void)
 			 * address would be an Oops). */
 			uint32_t want = g_manager_uid;
 			uint64_t mu = 0;
-			uint64_t mu_old_uid = 0;	/* only old app uid candidate */
-			uint64_t old_uid_va[8];	/* offsets of old-uid candidates */
-			int n_old_uid = 0;
 			uint64_t scan_off;
-			int n_cand = 0;
+			struct t37_slot_cand cand[T37_CROWN_CAND_MAX];
+			struct t37_crown_sel_out sel;
+			int n_cand = 0, n_seen = 0, i;
 
 			if (!t37_is_app_uid(want)) {
 				LOGI("[physrw] P4.5: crown target uid=%u is "
@@ -2255,6 +2249,19 @@ static void t37_physrw_round(void)
 				goto restore;
 			}
 
+			/* Step 1: collect every slot whose value could be
+			 * ksu_manager_uid — INVALID (first crown), the target
+			 * (idempotent run), or any plausible app uid (re-crown:
+			 * the slot still holds the OLD manager uid). Read
+			 * failures drop the slot. The usage/ngroups
+			 * discriminator is applied by t37_crown_select() so the
+			 * policy runs identically in the host test.
+			 *
+			 * Second-boot counterexample: 0x12014 is an INVALID
+			 * group_info with usage=1 (NOT ksu_manager_uid); the
+			 * real slot 0x12370 reads usage=2. The selector rejects
+			 * usage=1 and picks the usage>=2 slot. See
+			 * t37_crown_select.h for the full rationale. */
 			for (scan_off = 0x8000;
 			     scan_off + 12 <= (uint64_t)mod_size; scan_off += 4) {
 				uint32_t v = 0, usage = 0, ngroups = 0;
@@ -2262,92 +2269,99 @@ static void t37_physrw_round(void)
 				if (t37_kread_data(fd, mod_base + scan_off,
 						   &v, 4) != 4)
 					continue;
-				/* Accept INVALID (first crown), the target
-				 * (idempotent run), and any plausible app
-				 * uid. The last case is required for
-				 * re-crown: the slot still holds the OLD
-				 * manager uid, which must be found before
-				 * the re-crown branch can log old/new.
-				 * The usage/ngroups discriminator below
-				 * rejects lookalike values. */
-				if (v != KSU_INVALID_UID && !t37_is_app_uid(v))
+				if (v != KSU_INVALID_UID && v != want &&
+				    !t37_is_app_uid(v))
 					continue;
-				/* Discriminator: .data ends with
-				 *   +0x30 ksu_manager_uid (u32)
-				 *   +0x34 root_groups = struct group_info {
-				 *             atomic_t usage; int ngroups; }
-				 * At boot usage=2 / ngroups=0; usage only
-				 * grows via get_group_info(). A run of
-				 * 0xffffffff bytes (uninitialised padding,
-				 * and there is one right here in this image)
-				 * fails this because its +4/+8 are also
-				 * 0xffffffff. The old "0x30 zero bytes
-				 * before" test was WRONG: allowlist_mutex
-				 * sits there and mutex_init() dirties it at
-				 * runtime, so that test rejected the real
-				 * target. */
 				if (t37_kread_data(fd, mod_base + scan_off + 4,
 						   &usage, 4) != 4)
 					continue;
 				if (t37_kread_data(fd, mod_base + scan_off + 8,
 						   &ngroups, 4) != 4)
 					continue;
-				if (usage < 1 || usage > 4096 || ngroups != 0)
-					continue;
+				{
+					struct t37_slot_cand c = {
+						.off = scan_off,
+						.value = v,
+						.usage = usage,
+						.ngroups = ngroups,
+					};
 
-				LOGI("[physrw] P4.5: candidate #%d @%s "
-				     "(off %s) value=%u usage=%u ngroups=%u",
-				     n_cand, u64hex(mod_base + scan_off),
-				     u64hex(scan_off), v, usage, ngroups);
-				/* Prefer INVALID/target over an old uid so a
-				 * stray lookalike never outranks the real
-				 * first-crown slot. */
-				if (v == KSU_INVALID_UID || v == want) {
-					if (!mu)
-						mu = mod_base + scan_off;
-				} else {
-					/* Old app-uid candidate: the slot still
-					 * holds the previous manager's uid. Keep
-					 * every offset so an ambiguous scan can
-					 * be reported instead of guessed. */
-					if (n_old_uid < 8)
-						old_uid_va[n_old_uid] =
-							mod_base + scan_off;
-					n_old_uid++;
-					if (!mu_old_uid)
-						mu_old_uid = mod_base + scan_off;
+					/* Log near-misses too (usage=1 is the
+					 * 0x12014 counterexample), but keep
+					 * 0xffffffff padding runs out of the
+					 * log. Only slots that pass the full
+					 * discriminator are collected. */
+					if (usage <= 4096 && ngroups == 0)
+						LOGI("[physrw] P4.5: candidate "
+						     "#%d @%s (off %s) value=%u "
+						     "usage=%u ngroups=%u",
+						     n_seen++,
+						     u64hex(mod_base + scan_off),
+						     u64hex(scan_off), v, usage,
+						     ngroups);
+					if (!t37_cand_usable(&c, want))
+						continue;
+					if (n_cand >= T37_CROWN_CAND_MAX) {
+						LOGI("[physrw] P4.5: more than "
+						     "%d usable slots — ABORT "
+						     "(zero writes)",
+						     T37_CROWN_CAND_MAX);
+						goto restore;
+					}
+					cand[n_cand++] = c;
 				}
-				if (++n_cand >= 8)
-					break;
 			}
-			if (!mu) {
-				/* More than one old app-uid candidate means
-				 * the usage/ngroups discriminator did not
-				 * single out the manager slot. Never guess:
-				 * re-crowning the wrong slot would corrupt
-				 * module data. */
-				if (n_old_uid > 1) {
-					int i;
 
-					LOGI("[physrw] P4.5: %d old app-uid "
-					     "candidates — ambiguous, ABORT "
-					     "(zero writes)", n_old_uid);
-					for (i = 0; i < n_old_uid && i < 8; i++)
-						LOGI("[physrw] P4.5:   old-uid "
-						     "candidate @%s (image off "
-						     "%s)", u64hex(old_uid_va[i]),
-						     u64hex(old_uid_va[i] -
-							    mod_base));
-					goto restore;
-				}
-				mu = mu_old_uid;
-			}
-			if (!mu) {
+			/* Step 2: policy. Exactly one usable slot, or zero
+			 * writes. NEVER "the first candidate": on the second
+			 * boot two INVALID candidates passed the old rule and
+			 * the earlier one was poisoned. */
+			switch (t37_crown_select(cand, n_cand, want, &sel)) {
+			case T37_CROWN_SEL_MULTI_TARGET:
+				LOGI("[physrw] P4.5: %d INVALID/target "
+				     "candidates — ambiguous, ABORT (zero writes)",
+				     sel.n_target);
+				for (i = 0; i < sel.n_target &&
+					    i < T37_CROWN_MAX_LIST; i++)
+					LOGI("[physrw] P4.5:   target candidate "
+					     "@%s (image off %s)",
+					     u64hex(mod_base + sel.target_off[i]),
+					     u64hex(sel.target_off[i]));
+				if (sel.n_target > T37_CROWN_MAX_LIST)
+					LOGI("[physrw] P4.5:   (+%d more not "
+					     "listed)", sel.n_target -
+						T37_CROWN_MAX_LIST);
+				goto restore;
+			case T37_CROWN_SEL_MULTI_OLD:
+				/* The discriminator did not single out the
+				 * manager slot. Never guess: re-crowning the
+				 * wrong slot would corrupt module data. */
+				LOGI("[physrw] P4.5: %d old app-uid "
+				     "candidates — ambiguous, ABORT "
+				     "(zero writes)", sel.n_old_uid);
+				for (i = 0; i < sel.n_old_uid &&
+					    i < T37_CROWN_MAX_LIST; i++)
+					LOGI("[physrw] P4.5:   old-uid candidate "
+					     "@%s (image off %s)",
+					     u64hex(mod_base + sel.old_uid_off[i]),
+					     u64hex(sel.old_uid_off[i]));
+				if (sel.n_old_uid > T37_CROWN_MAX_LIST)
+					LOGI("[physrw] P4.5:   (+%d more not "
+					     "listed)", sel.n_old_uid -
+						T37_CROWN_MAX_LIST);
+				goto restore;
+			case T37_CROWN_SEL_NOT_FOUND:
 				LOGI("[physrw] P4.5: ksu_manager_uid signature "
 				     "not found in [0x8000,%s) — ABORT "
 				     "(zero writes)", u64hex(mod_size));
 				goto restore;
+			case T37_CROWN_SEL_TARGET:
+				break;
 			}
+			if (sel.is_old_uid)
+				LOGI("[physrw] P4.5: only usable slot is an old "
+				     "app-uid candidate — re-crown path");
+			mu = mod_base + sel.mu_off;
 			LOGI("[physrw] P4.5: ksu_manager_uid located by scan @%s "
 			     "(image off %s)", u64hex(mu), u64hex(mu - mod_base));
 			{
